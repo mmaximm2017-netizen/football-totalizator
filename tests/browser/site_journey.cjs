@@ -44,6 +44,19 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await page.goto(`http://localhost:8766/?tid=${fixture.tid}`);
       await ready();
       await accessibility('matches');
+      const nav = page.getByRole('navigation', {name:'Основная навигация'});
+      await nav.screenshot({path:`test-results/site-journey/glass-nav-${width}.png`});
+      // A striped backdrop makes optical displacement measurable even on a short fixture page.
+      const stripes = await page.addStyleTag({content:
+        'body::after {content:"";position:fixed;inset:auto 0 0;height:100px;z-index:99998;' +
+        'pointer-events:none;background:repeating-linear-gradient(45deg,#3677df 0 6px,#fafafa 6px 12px)}'});
+      await page.evaluate(() => document.fonts.ready);
+      const refracted = await nav.screenshot({animations:'disabled'});
+      const flat = await page.addStyleTag({content:'.glass-nav::after {backdrop-filter:saturate(1.35)}'});
+      const plain = await nav.screenshot({animations:'disabled'});
+      assert.ok(!refracted.equals(plain), 'Glass rim visibly displaces the background');
+      await flat.evaluate(el => el.remove());
+      await stripes.evaluate(el => el.remove());
       const tournament=page.locator('[data-tournament-sheet-open]');
       await tournament.focus();
       await page.keyboard.press('Enter');
