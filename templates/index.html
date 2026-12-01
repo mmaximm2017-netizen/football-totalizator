@@ -6,25 +6,6 @@
     @media not (prefers-reduced-transparency: reduce) {
         @media (forced-colors: none) {
             body.tournament-rpl .match-card-v2.match-card-v2--rpl:not(.closed):not(.finished) {
-                & .teams-center > .team-v2 {
-                    background:
-                        radial-gradient(ellipse at 18% 0%, rgba(255,255,255,.62), transparent 62%)
-                            top left / 75% 8px no-repeat,
-                        linear-gradient(119deg, rgba(234,248,255,.22), transparent 33%),
-                        linear-gradient(173deg, rgba(42,65,87,.70), rgba(24,44,66,.83) 58%,
-                            rgba(9,24,44,.95)) !important;
-                    border-color: rgba(215,237,251,.72);
-                    box-shadow: inset 1px 1px 1px rgba(255,255,255,.75),
-                                inset -1px -2px 2px rgba(176,216,240,.35),
-                                0 3px 7px rgba(16,35,57,.22);
-                    -webkit-backdrop-filter: saturate(1.12);
-                    backdrop-filter: url(#nav-refraction) saturate(1.12);
-                }
-
-                & .team-logo-v2 img {
-                    filter: drop-shadow(0 2px 2px rgba(3,14,30,.56)) !important;
-                }
-
                 & :is(.score-stepper, .save-btn-v2) {
                     /* Put reflections on the face so the lens reads even over a flat card. */
                     background:
