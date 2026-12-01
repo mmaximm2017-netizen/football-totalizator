@@ -84,8 +84,16 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await page.keyboard.press('Enter');
       assert.notEqual(await day.getAttribute('aria-expanded'),expanded);
       if(await day.getAttribute('aria-expanded')==='false') await day.press('Enter');
-      await page.locator(`[name=home_goals][form=predict-form-${fixture.mid}]`).fill('2');
-      await page.locator(`[name=away_goals][form=predict-form-${fixture.mid}]`).fill('1');
+      const card = page.locator(`.match-card-v2[data-match-id="${fixture.mid}"]`);
+      for (const [name, goals] of [['home_goals', 2], ['away_goals', 1]]) {
+        const stepper = card.locator('[data-stepper]').filter({has: page.locator(`[name="${name}"]`)});
+        const input = stepper.locator('input');
+        await input.fill(String(goals));
+        await stepper.locator('[data-step="1"]').click();
+        assert.equal(await input.inputValue(), String(goals + 1));
+        await stepper.locator('[data-step="-1"]').click();
+        assert.equal(await input.inputValue(), String(goals));
+      }
       const saved=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/');
       await page.locator(`button[type=submit][form=predict-form-${fixture.mid}]`).click();
       assert.equal((await saved).status(),200);
