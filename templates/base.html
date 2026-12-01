@@ -1494,12 +1494,25 @@ body {
             -webkit-backdrop-filter: none;
             backdrop-filter: none;
         }
-        body.tournament-rpl .bottom-nav.glass-nav, body.tournament-wc2026 .bottom-nav.glass-nav {
+        body.tournament-wc2026 .bottom-nav.glass-nav {
             --glass-fill: rgba(8, 24, 55, .81);
             --glass-solid: #112344;
             --glass-ink: #edf5ff;
             --glass-active: white;
             --glass-chip: rgba(67, 144, 242, .43);
+        }
+        body.tournament-rpl .bottom-nav.glass-nav {
+            --glass-fill: rgba(255, 255, 255, .28);
+            --glass-solid: #edf3fa;
+            --glass-ink: #101e30;
+            --glass-active: #081529;
+            --glass-chip: rgba(255, 255, 255, .42);
+            --glass-blur: 3px;
+            text-shadow: 0 0 2px white, 0 1px 2px white;
+        }
+        body.tournament-rpl .bottom-nav.glass-nav .nav-icon {
+            opacity: 1;
+            filter: brightness(0) drop-shadow(0 0 1px white) drop-shadow(0 1px 1px white);
         }
         body.tournament-rcup .bottom-nav.glass-nav {
             --glass-fill: rgba(60, 9, 41, .81);
@@ -1531,8 +1544,8 @@ body {
                             inset 0 1px rgba(255,255,255,.44),
                             inset 0 -1px rgba(255,255,255,.18);
                 background: var(--glass-fill);
-                -webkit-backdrop-filter: blur(7px) saturate(1.25);
-                backdrop-filter: blur(7px) saturate(1.25);
+                -webkit-backdrop-filter: blur(var(--glass-blur, 7px)) saturate(1.25);
+                backdrop-filter: blur(var(--glass-blur, 7px)) saturate(1.25);
             }
             .glass-nav::after {
                 /* Sample the page at the rim before the frosted face is painted. */
