@@ -22,6 +22,11 @@ elif [[ "$#" -ne 0 ]]; then
     exit 2
 fi
 
+TODAY_MSK="$(TZ=Europe/Moscow date +%F)"
+if (( ! DRY_RUN )) && [[ "$TODAY_MSK" < "2027-02-27" ]]; then
+    exit 0
+fi
+
 for required_command in docker flock timeout; do
     command -v "$required_command" >/dev/null 2>&1 || {
         echo "$required_command is required" >&2
@@ -97,7 +102,6 @@ exec 9>"$LOCK_FILE"
     exit 0
 }
 
-TODAY_MSK="$(TZ=Europe/Moscow date +%F)"
 if (( ! DRY_RUN )) && [[ -f "$STATE_FILE" ]] && [[ "$(<"$STATE_FILE")" == "$TODAY_MSK" ]]; then
     printf '%s SKIP already sent for %s\n' "$(date -Is)" "$TODAY_MSK" >>"$LOG_FILE"
     exit 0
