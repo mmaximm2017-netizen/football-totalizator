@@ -126,7 +126,6 @@ Exit codes:
 
 - non-200 ответы football-data;
 - исключения football-data API;
-- ошибки проверки `should_update()`;
 - отсутствие матчей от внешних источников;
 - lock acquired/skipped/unavailable;
 - start/end/error `run_sync_with_lock()`;

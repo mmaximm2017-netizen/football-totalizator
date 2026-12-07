@@ -7,8 +7,7 @@ This tracks small steps toward reducing `app/routes/admin.py` without changing a
 ### Sync
 
 - `GET /admin/sync-health` now lives in `app/routes/admin_sync.py` on `admin_sync_bp`.
-- Sync panel data preparation now lives in `build_sync_panel_context()`.
-- Sync panel status formatting now lives in `_format_minutes_ago()` and `_build_sync_panel_view()`.
+- The former sync panel helpers were removed after the admin UI stopped calling them; the health endpoint and manual sync handler remain.
 - Manual admin sync execution now lives in `handle_manual_sync_update()`.
 
 The existing manual sync form still posts to `POST /admin/` with `action=update_matches`. That shared admin dispatcher remains in `admin.py` because the same URL still handles non-sync admin actions.
