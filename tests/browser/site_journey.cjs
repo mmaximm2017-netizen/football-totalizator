@@ -84,8 +84,20 @@ const AxeBuilder = require('@axe-core/playwright').default;
       const checkDates = async (dates, selectedDate) => {
         assert.deepEqual(await track.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), dates);
         assert.equal(await selected.locator('time').getAttribute('datetime'), selectedDate);
+        assert.equal(await selected.locator('.match-day-number').innerText(), selectedDate.slice(-2));
+        const panel = await page.locator('.match-days').boundingBox();
         const box = await selected.boundingBox();
+        assert.ok(panel && panel.height <= 70, `Day picker height: ${panel?.height}px`);
+        assert.ok(box && box.width >= 44 && box.height >= 44, 'Day has a full touch target');
         assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, 'Selected date is in view');
+        const visibleDays = await track.evaluate(el => {
+          const viewport = el.getBoundingClientRect();
+          return Array.from(el.querySelectorAll('a')).filter(link => {
+            const rect = link.getBoundingClientRect();
+            return rect.left >= viewport.left - 1 && rect.right <= viewport.right + 1;
+          }).length;
+        });
+        assert.equal(visibleDays, Math.min(5, dates.length), 'Whole day tiles fit across the rail');
       };
       const openDay = async date => {
         await track.locator(`a[href*="day=${date}"]`).click();
@@ -102,6 +114,13 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await checkDates(fixture.rpl_dates, fixture.today);
       assert.equal(await track.evaluate(el => el.scrollWidth > el.clientWidth), true);
       assert.equal(await cards.count(), 1);
+      await track.hover();
+      await page.mouse.wheel(await track.evaluate(el => el.scrollWidth), 0);
+      await page.waitForFunction(() => {
+        const rail = document.querySelector('.match-days-track');
+        return rail.scrollWidth - rail.clientWidth - rail.scrollLeft <= 1;
+      });
+      assert.equal(await selected.locator('time').getAttribute('datetime'), fixture.today);
       await selected.focus();
       await page.keyboard.press('Home');
       await page.keyboard.press('Enter');
