@@ -15,8 +15,4 @@
         </a>
         {% endfor %}
     </div>
-    <div class="match-day-summary">
-        <h2 id="selected-match-date">{{ format_date_ru(selected_date.isoformat()).removesuffix(' г.') }}</h2>
-        <span data-match-count="{{ day.matches|length }}">Матчей {{ day.matches|length }}</span>
-    </div>
 </nav>

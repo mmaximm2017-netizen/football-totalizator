@@ -86,16 +86,16 @@ const AxeBuilder = require('@axe-core/playwright').default;
         assert.deepEqual(await track.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), dates);
         assert.equal(await selected.locator('time').getAttribute('datetime'), selectedDate);
         assert.equal(await selected.locator('.match-day-number').innerText(), selectedDate.slice(-2));
+        assert.equal((await picker.innerText()).trim(), (await track.innerText()).trim(), 'Only date choices are shown');
+        const fullDate = await selected.getAttribute('title');
+        assert.ok(await page.getByRole('region', {name:`Матчи на ${fullDate}`, exact:true}).isVisible());
         const panel = await picker.boundingBox();
         const box = await selected.boundingBox();
-        const summary = await picker.locator('.match-day-summary').boundingBox();
-        assert.ok(panel && panel.height <= 70, `Day picker height: ${panel?.height}px`);
+        assert.ok(panel && panel.height <= 58, `Single-row day picker height: ${panel?.height}px`);
         assert.ok(box && box.width >= 44 && box.height >= 44, 'Day has a full touch target');
         assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, 'Selected date is in view');
-        assert.ok(box.y - panel.y >= 6 && panel.y + panel.height - (summary.y + summary.height) >= 6,
-          'Date row and summary clear the glass rim');
-        assert.ok(summary.y - (box.y + box.height) >= 2 && summary.x - panel.x >= 16
-          && panel.x + panel.width - (summary.x + summary.width) >= 16, 'Summary clears the tiles and rounded corners');
+        assert.ok(box.y - panel.y >= 6 && panel.y + panel.height - (box.y + box.height) >= 6,
+          'Date row clears the glass rim above and below');
         const labelInset = await selected.locator('time').evaluate(tile => {
           const face = tile.getBoundingClientRect();
           return Math.min(tile.firstElementChild.getBoundingClientRect().top - face.top,
@@ -129,8 +129,9 @@ const AxeBuilder = require('@axe-core/playwright').default;
           assert.equal(await selected.locator('time').evaluate(background), await button.evaluate(background),
             'Selected Cup day has the same lime fill as the score controls');
         } else {
-          assert.equal(await selected.locator('.match-day-number').evaluate(el => getComputedStyle(el).color),
-            'rgb(213, 43, 30)', 'Selected RPL day uses the championship red');
+          const labelColors = await selected.locator('time > span').evaluateAll(labels =>
+            labels.map(label => getComputedStyle(label).color));
+          assert.deepEqual(labelColors, Array(3).fill('rgb(213, 43, 30)'), 'Month, number and weekday use RPL red');
         }
         const header = page.locator('.header');
         const headerBox = await header.boundingBox();
@@ -175,7 +176,6 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await ready();
       assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => Number(n.dataset.matchId))), fixture.first_ids);
       assert.equal(await page.locator('.match-card-v2.finished').count(), 2);
-      assert.equal(await page.locator('.match-day-summary [data-match-count]').innerText(), '2 матча');
       await openDay(fixture.rpl_dates.at(-1));
       await checkDates(fixture.rpl_dates, fixture.rpl_dates.at(-1));
       assert.equal(await cards.count(), 1);

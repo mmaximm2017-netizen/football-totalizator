@@ -132,8 +132,6 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         border-radius: 17px;
     }
 
-    body.tournament-rpl .match-days { --day-accent: #d52b1e; }
-
     .match-days-track {
         display: flex;
         overflow-x: auto;
@@ -184,16 +182,16 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
     .match-day-link[aria-current] time {
         color: #10254d;
         text-shadow: none;
-        background-color: #edf5fd;
+        background-color: #f1f7ff;
         background-image:
             radial-gradient(ellipse at top left, #fff, transparent 46%),
-            linear-gradient(130deg, #edf5fd, #c3def6 74%, #f9fbff);
+            linear-gradient(130deg, #fff, #f1f7ff 74%, #f9fbff);
         box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), inset 1px 2px 2px #fff,
                     inset -1px -2px 3px rgba(60,77,104,.28), 0 1px 2px rgba(10,21,45,.28);
     }
 
-    body.tournament-rpl .match-day-link[aria-current] .match-day-number {
-        color: var(--day-accent);
+    body.tournament-rpl .match-day-link[aria-current] time {
+        color: #d52b1e;
     }
 
     body.tournament-rcup .match-day-link[aria-current] time {
@@ -209,24 +207,6 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
 
     @media (forced-colors: active) {
         .match-day-link[aria-current] time { outline: 2px solid Highlight; outline-offset: -3px; }
-    }
-
-    .match-day-summary {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 8px;
-        margin: 2px 6px 0;
-        font-size: 12px;
-        font-weight: 700;
-        line-height: 1;
-    }
-
-    .match-day-summary h2 { margin: 0; color: inherit; font: inherit; font-weight: 800; }
-
-    body.tournament-rpl .match-day-summary h2 {
-        border-inline-start: 3px solid var(--day-accent);
-        padding-inline-start: 6px;
     }
 
     .month-block {
