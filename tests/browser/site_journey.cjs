@@ -88,9 +88,20 @@ const AxeBuilder = require('@axe-core/playwright').default;
         assert.equal(await selected.locator('.match-day-number').innerText(), selectedDate.slice(-2));
         const panel = await picker.boundingBox();
         const box = await selected.boundingBox();
+        const summary = await picker.locator('.match-day-summary').boundingBox();
         assert.ok(panel && panel.height <= 70, `Day picker height: ${panel?.height}px`);
         assert.ok(box && box.width >= 44 && box.height >= 44, 'Day has a full touch target');
         assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, 'Selected date is in view');
+        assert.ok(box.y - panel.y >= 6 && panel.y + panel.height - (summary.y + summary.height) >= 6,
+          'Date row and summary clear the glass rim');
+        assert.ok(summary.y - (box.y + box.height) >= 2 && summary.x - panel.x >= 16
+          && panel.x + panel.width - (summary.x + summary.width) >= 16, 'Summary clears the tiles and rounded corners');
+        const labelInset = await selected.locator('time').evaluate(tile => {
+          const face = tile.getBoundingClientRect();
+          return Math.min(tile.firstElementChild.getBoundingClientRect().top - face.top,
+            face.bottom - tile.lastElementChild.getBoundingClientRect().bottom);
+        });
+        assert.ok(labelInset >= 3, 'Month and weekday sit inside the selected tile');
         const visibleDays = await track.evaluate(el => {
           const viewport = el.getBoundingClientRect();
           return Array.from(el.querySelectorAll('a')).filter(link => {
@@ -112,6 +123,15 @@ const AxeBuilder = require('@axe-core/playwright').default;
         await ready();
       };
       const checkPinnedDays = async league => {
+        if (league === 'cup') {
+          const background = el => getComputedStyle(el).backgroundColor;
+          const button = cards.first().locator('.stepper-btn:enabled').first();
+          assert.equal(await selected.locator('time').evaluate(background), await button.evaluate(background),
+            'Selected Cup day has the same lime fill as the score controls');
+        } else {
+          assert.equal(await selected.locator('.match-day-number').evaluate(el => getComputedStyle(el).color),
+            'rgb(213, 43, 30)', 'Selected RPL day uses the championship red');
+        }
         const header = page.locator('.header');
         const headerBox = await header.boundingBox();
         const panel = await picker.boundingBox();
