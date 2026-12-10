@@ -1,4 +1,7 @@
         <div class="day-block">
+            {% if match_dates %}
+            <div class="match-day-cards" role="region" aria-labelledby="selected-match-date">
+            {% else %}
             <button type="button" class="day-header-v2 {{ day.type }}" aria-controls="day-content-{{ month_idx }}_{{ day_idx }}" aria-expanded="{{ 'true' if day_is_open else 'false' }}" onclick="toggleDay('{{ month_idx }}_{{ day_idx }}')">
                 <span class="day-left">
                     <span id="arrow-day-{{ month_idx }}_{{ day_idx }}" class="day-arrow" {% if day_is_open %}style="transform: rotate(90deg);"{% endif %}>▶</span>
@@ -22,6 +25,7 @@
             </button>
 
             <div id="day-content-{{ month_idx }}_{{ day_idx }}" class="day-content {% if day_is_open %}open{% endif %}">
+            {% endif %}
                 {% for match in day.matches %}
 
                 {% set has_prediction = match.has_prediction %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block extra_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='android-bets-sheet-20260822') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='match-days-20261210') }}">
 <style>
     /* Fragment URL resolves against this document, which owns the shared rim filter. */
     @media not (prefers-reduced-transparency: reduce) {
@@ -183,15 +183,20 @@
 
 <div class="home-screen">
 
+{% if match_dates %}
+{% include 'partials/home/_match_days.html' %}
+{% include 'partials/home/_day_block.html' %}
+{% elif months %}
 {% for month in months %}
 {% set month_idx = loop.index %}
 {% set month_is_open = month.key == open_month %}
 
 {% include 'partials/home/_month_block.html' %}
 
+{% endfor %}
 {% else %}
 {% include 'partials/home/_empty_home.html' %}
-{% endfor %}
+{% endif %}
 
 </div>
 
@@ -216,18 +221,7 @@ function pluralizeMatch(count) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Hide skeleton loader when real content is loaded
-    const skeletonLoader = document.getElementById('skeleton-loader');
-    const homeScreen = document.querySelector('.home-screen');
-    
-    if (skeletonLoader && homeScreen) {
-        const hasMatches = homeScreen.querySelector('.month-block') !== null;
-        if (hasMatches) {
-            skeletonLoader.classList.add('hidden');
-        } else {
-            skeletonLoader.classList.add('hidden');
-        }
-    }
+    document.getElementById('skeleton-loader')?.classList.add('hidden');
 
     document.querySelectorAll('[data-match-count]').forEach(function(el) {
         const count = el.getAttribute('data-match-count');
@@ -236,6 +230,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    {% if match_dates %}
+    const track = document.querySelector('.match-days-track');
+    const activeDay = track.querySelector('[aria-current="page"]');
+    track.scrollLeft += activeDay.getBoundingClientRect().left - track.getBoundingClientRect().left
+        - (track.clientWidth - activeDay.offsetWidth) / 2;
+
+    track.addEventListener('keydown', function (event) {
+        const link = event.target.closest('a');
+        if (!link || event.altKey || event.ctrlKey || event.metaKey) return;
+        const next = {
+            ArrowLeft: link.previousElementSibling,
+            ArrowRight: link.nextElementSibling,
+            Home: track.firstElementChild,
+            End: track.lastElementChild
+        }[event.key];
+        if (next) {
+            event.preventDefault();
+            next.focus();
+        }
+    });
+    {% elif months %}
     // One-time initial scroll to nearest future match selected by backend.
     (function scrollToInitialMatchOnce() {
         const initialMatchId = {{ initial_match_id|tojson }};
@@ -258,6 +273,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }, 120);
     })();
+
+    {% endif %}
 
     const sheetOverlay = document.querySelector('[data-bets-sheet-overlay]');
     const sheetPanel = document.querySelector('[data-bets-sheet-panel]');
@@ -805,7 +822,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             try {
-                const response = await fetch('/', {
+                const response = await fetch(form.action, {
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',

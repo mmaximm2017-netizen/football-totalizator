@@ -78,12 +78,56 @@ const AxeBuilder = require('@axe-core/playwright').default;
       assert.equal(await page.locator('[data-tournament-sheet-close]').evaluate(el=>document.activeElement===el),true);
       await page.keyboard.press('Escape');
       assert.equal(await tournament.evaluate(el=>document.activeElement===el),true);
-      const day=page.locator('button.day-header-v2').first();
-      await day.focus();
-      const expanded=await day.getAttribute('aria-expanded');
+      const track = page.getByRole('navigation', {name:'Игровые дни'});
+      const selected = track.locator('a[aria-current="page"]');
+      const cards = page.locator('.match-card-v2');
+      const checkDates = async (dates, selectedDate) => {
+        assert.deepEqual(await track.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), dates);
+        assert.equal(await selected.locator('time').getAttribute('datetime'), selectedDate);
+        const box = await selected.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, 'Selected date is in view');
+      };
+      const openDay = async date => {
+        await track.locator(`a[href*="day=${date}"]`).click();
+        await page.waitForURL(url => url.searchParams.get('day') === date);
+        await ready();
+      };
+      const switchTournament = async tid => {
+        await tournament.click();
+        await page.locator(`.tournament-item[data-tid="${tid}"]`).click();
+        await page.waitForURL(url => url.searchParams.get('tid') === String(tid));
+        await ready();
+      };
+
+      await checkDates(fixture.rpl_dates, fixture.today);
+      assert.equal(await track.evaluate(el => el.scrollWidth > el.clientWidth), true);
+      assert.equal(await cards.count(), 1);
+      await selected.focus();
+      await page.keyboard.press('Home');
       await page.keyboard.press('Enter');
-      assert.notEqual(await day.getAttribute('aria-expanded'),expanded);
-      if(await day.getAttribute('aria-expanded')==='false') await day.press('Enter');
+      await page.waitForURL(url => url.searchParams.get('day') === fixture.rpl_dates[0]);
+      await ready();
+      assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => Number(n.dataset.matchId))), fixture.first_ids);
+      assert.equal(await page.locator('.match-card-v2.finished').count(), 2);
+      assert.equal(await page.locator('.match-day-summary [data-match-count]').innerText(), '2 матча');
+      await openDay(fixture.rpl_dates.at(-1));
+      await checkDates(fixture.rpl_dates, fixture.rpl_dates.at(-1));
+      assert.equal(await cards.count(), 1);
+      await page.goBack();
+      await ready();
+      await checkDates(fixture.rpl_dates, fixture.rpl_dates[0]);
+
+      await switchTournament(fixture.cup_tid);
+      await checkDates(fixture.cup_dates, fixture.tomorrow);
+      assert.equal(await cards.count(), 1);
+      assert.equal(await cards.first().getAttribute('data-league'), 'rcup');
+      await page.screenshot({path:`test-results/site-journey/match-days-cup-${width}.png`,animations:'disabled'});
+      await openDay(fixture.cup_dates[0]);
+      assert.equal(await cards.first().getAttribute('data-finished'), '1');
+      await switchTournament(fixture.tid);
+      await openDay(fixture.tomorrow);
+      await checkDates(fixture.rpl_dates, fixture.tomorrow);
+      await page.screenshot({path:`test-results/site-journey/match-days-rpl-${width}.png`,animations:'disabled'});
       const card = page.locator(`.match-card-v2[data-match-id="${fixture.mid}"]`);
       for (const [name, goals] of [['home_goals', 2], ['away_goals', 1]]) {
         const stepper = card.locator('[data-stepper]').filter({has: page.locator(`[name="${name}"]`)});
@@ -96,7 +140,10 @@ const AxeBuilder = require('@axe-core/playwright').default;
       }
       const saved=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/');
       await page.locator(`button[type=submit][form=predict-form-${fixture.mid}]`).click();
-      assert.equal((await saved).status(),200);
+      const responseSaved = await saved;
+      assert.equal(responseSaved.status(), 200);
+      assert.equal((await responseSaved.json()).ok, true);
+      assert.equal(new URL(responseSaved.url()).searchParams.get('tid'), String(fixture.tid));
       await ready();
       await page.screenshot({path:`test-results/site-journey/saved-${width}.png`,fullPage:true,animations:'disabled'});
       execFileSync('python', ['tests/browser/journey_fixture.py','finish']);

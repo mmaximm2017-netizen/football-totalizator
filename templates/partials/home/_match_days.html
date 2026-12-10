@@ -1,0 +1,18 @@
+<div class="match-days">
+    <nav class="match-days-track" aria-label="Игровые дни">
+        {% set weekdays = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс') %}
+        {% for date in match_dates %}
+        <a class="match-day-link" data-no-transition
+           href="{{ url_for('main.index', tid=current_tournament_id, day=date.isoformat(), league=request.args.get('league')) }}"
+           aria-label="{{ format_date_ru(date.isoformat()) }}{% if date == today %}, сегодня{% endif %}"
+           {% if date == selected_date %}aria-current="page"{% endif %}>
+            <span>{{ 'Сегодня' if date == today else weekdays[date.weekday()] }}</span>
+            <time datetime="{{ date.isoformat() }}">{{ date.strftime('%d.%m') }}</time>
+        </a>
+        {% endfor %}
+    </nav>
+    <div class="match-day-summary">
+        <h2 id="selected-match-date">{{ format_date_ru(selected_date.isoformat()) }}</h2>
+        <span data-match-count="{{ day.matches|length }}">Матчей {{ day.matches|length }}</span>
+    </div>
+</div>

@@ -17,9 +17,9 @@ from flask import (
     url_for,
 )
 
-from app.config import START_DATE
 from app.db import close_db, get_db
 from app.services.home_match_view_service import apply_home_match_card_state
+from app.services.home_schedule_service import VISIBLE_MATCH_STATUSES, load_home_schedule
 from app.services.prediction_write_service import save_prediction_before_deadline
 from app.services.tournament_context_service import (
     get_selected_tournament_id,
@@ -49,16 +49,6 @@ main_bp = Blueprint('main', __name__)
 logger = logging.getLogger(__name__)
 
 MSK = ZoneInfo("Europe/Moscow")
-
-VISIBLE_MATCH_STATUSES = (
-    'SCHEDULED',
-    'TIMED',
-    'IN_PLAY',
-    'LIVE',
-    'PAUSED',
-    'HALFTIME',
-    'FINISHED',
-)
 
 RUSSIA_TOURNAMENT_NAME = 'Чемпионат России 🇷🇺'
 RUSSIAN_CUP_TOURNAMENT_NAME = 'Кубок России'
@@ -189,6 +179,124 @@ def ajax_success(message, data=None):
     return jsonify(payload)
 
 
+def _month_navigation(raw_matches, grouped, now_msk, requested_month):
+    today = now_msk.date().isoformat()
+    nearest_future_match = None
+
+    for m in raw_matches:
+        if m.get("finished"):
+            continue
+
+        kickoff_dt = parse_dt(m.get("kickoff_time"))
+        if not kickoff_dt:
+            continue
+
+        kickoff_msk = kickoff_dt.astimezone(MSK)
+        if kickoff_msk < now_msk:
+            continue
+
+        if nearest_future_match is None or kickoff_msk < nearest_future_match["kickoff_msk"]:
+            nearest_future_match = {
+                "id": m["id"],
+                "day": kickoff_msk.strftime("%Y-%m-%d"),
+                "kickoff_msk": kickoff_msk,
+            }
+
+    days = []
+
+    for day in sorted(grouped.keys()):
+
+        if day == today:
+            t = "today"
+        elif day < today:
+            t = "past"
+        else:
+            t = "future"
+
+        has_open = any(
+            not x["deadline_passed"]
+            for x in grouped[day]
+        )
+
+        days.append({
+            "key": day,
+            "label": format_date_ru(day),
+            "type": t,
+            "matches": grouped[day],
+            "count": len(grouped[day]),
+            "has_open": has_open
+        })
+
+    # Choose which day should be opened by default:
+    # 1) day with nearest future unfinished match
+    # 2) otherwise today (MSK), if present
+    # 3) otherwise nearest future day
+    # 4) otherwise last available day
+    initial_match_id = nearest_future_match["id"] if nearest_future_match else None
+    open_day = nearest_future_match["day"] if nearest_future_match else None
+    if open_day is None:
+        open_day = next((d["key"] for d in days if d["key"] == today), None)
+    if open_day is None:
+        next_future_day = next((d for d in days if d["key"] > today), None)
+        if next_future_day:
+            open_day = next_future_day["key"]
+        elif days:
+            open_day = days[-1]["key"]
+
+    # =================================================
+    # GROUP BY MONTH
+    # =================================================
+
+    months = defaultdict(list)
+
+    for d in days:
+        day_dt = parse_dt(d["key"])
+        if day_dt:
+            month_key = f"{day_dt.year:04d}-{day_dt.month:02d}"
+        else:
+            month_key = d["key"][:7]
+        months[month_key].append(d)
+
+    grouped_months = []
+
+    for mk in sorted(months.keys()):
+        year, month = mk.split('-')
+        month_label = format_month_label(year, month)
+
+        grouped_months.append({
+            'key': mk,
+            'label': month_label,
+            'days': months[mk],
+            'count': sum(d['count'] for d in months[mk])
+        })
+
+    available_month_keys = set(months.keys())
+    default_open_month = open_day[:7] if open_day else None
+    if default_open_month not in available_month_keys:
+        default_open_month = grouped_months[-1]['key'] if grouped_months else None
+
+    open_month = (
+        requested_month
+        if requested_month in available_month_keys
+        else default_open_month
+    )
+
+    if open_month and (not open_day or not open_day.startswith(open_month)):
+        month_days = months.get(open_month, [])
+        open_day = next(
+            (d['key'] for d in month_days if d['key'] == today),
+            month_days[0]['key'] if month_days else None,
+        )
+        initial_match_id = None
+
+    return {
+        "months": grouped_months,
+        "open_month": open_month,
+        "open_day": open_day,
+        "initial_match_id": initial_match_id,
+    }
+
+
 # =========================================================
 # INDEX
 # =========================================================
@@ -219,7 +327,7 @@ def index():
             if default_tid:
                 session['selected_tournament_id'] = default_tid
                 session['tournament_selection_initialized'] = True
-                redirect_args = {'tid': default_tid}
+                redirect_args = {'tid': default_tid, 'day': request.args.get('day')}
                 if league != 'all':
                     redirect_args['league'] = league
                 return redirect(url_for('main.index', **redirect_args))
@@ -249,8 +357,6 @@ def index():
         if requested_tournament and requested_tournament.get("is_active") and tid == requested_tid:
             session['selected_tournament_id'] = tid
             session['tournament_selection_initialized'] = True
-
-        start = START_DATE.strftime("%Y-%m-%dT%H:%M:%S")
 
         # =================================================
         # SAVE PREDICTION
@@ -375,37 +481,23 @@ WHERE m.id = %s
 
             flash("Ставка сохранена", "success")
 
-            return redirect(url_for('main.index', league=league, tid=tid))
+            return redirect(url_for('main.index', league=league, tid=tid, day=request.args.get('day')))
 
         # =================================================
         # LOAD MATCHES
         # =================================================
 
-        cur.execute("""
-            SELECT m.id, m.home_team, m.away_team,
-                   m.kickoff_time, m.deadline,
-                   m.status, m.league, m.tournament_id,
-                   m.home_score, m.away_score,
-                   m.playoff_stage_manual,
-                   m.playoff_stage_auto,
-                   m.api_match_id,
-                   t.name,
-                   m.match_category
-            FROM matches m
-            LEFT JOIN tournaments t ON t.id = m.tournament_id
-            WHERE (
-                m.kickoff_time IS NULL
-                OR COALESCE(m.status, '') <> 'FINISHED'
-                OR m.kickoff_time >= GREATEST(
-                    %s,
-                    CURRENT_TIMESTAMP - INTERVAL '14 days'
-                )
-            )
-            AND (%s IS NULL OR m.tournament_id = %s OR m.tournament_id IS NULL)
-            ORDER BY m.kickoff_time NULLS LAST
-        """, (start, tid, tid))
-
-        rows = cur.fetchall()
+        selected_tournament = next(
+            (item for item in all_tournaments if item.get("id") == tid),
+            None,
+        )
+        current_tournament_name = selected_tournament["name"] if selected_tournament else "Турнир"
+        current_tournament_slug = normalize_tournament_slug(current_tournament_name)
+        use_match_days = current_tournament_name == RUSSIA_TOURNAMENT_NAME or current_tournament_slug == "rcup"
+        now_msk = datetime.now(MSK)
+        rows, match_dates, selected_date = load_home_schedule(
+            cur, tid, use_match_days, request.args.get("day"), now_msk.date()
+        )
 
         raw_matches = []
 
@@ -537,8 +629,6 @@ WHERE m.id = %s
 
         grouped = defaultdict(list)
 
-        today = datetime.now(timezone.utc).astimezone(MSK).strftime("%Y-%m-%d")
-
         for m in raw_matches:
 
             dt = parse_dt(m["kickoff_time"])
@@ -573,118 +663,16 @@ WHERE m.id = %s
                 )
             )
 
-        # =================================================
-        # BUILD DAYS
-        # =================================================
-
-        now_msk = datetime.now(timezone.utc).astimezone(MSK)
-        nearest_future_match = None
-
-        for m in raw_matches:
-            if m.get("finished"):
-                continue
-
-            kickoff_dt = parse_dt(m.get("kickoff_time"))
-            if not kickoff_dt:
-                continue
-
-            kickoff_msk = kickoff_dt.astimezone(MSK)
-            if kickoff_msk < now_msk:
-                continue
-
-            if nearest_future_match is None or kickoff_msk < nearest_future_match["kickoff_msk"]:
-                nearest_future_match = {
-                    "id": m["id"],
-                    "day": kickoff_msk.strftime("%Y-%m-%d"),
-                    "kickoff_msk": kickoff_msk,
-                }
-
-        days = []
-
-        for day in sorted(grouped.keys()):
-
-            if day == today:
-                t = "today"
-            elif day < today:
-                t = "past"
-            else:
-                t = "future"
-
-            has_open = any(
-                not x["deadline_passed"]
-                for x in grouped[day]
-            )
-
-            days.append({
-                "key": day,
-                "label": format_date_ru(day),
-                "type": t,
-                "matches": grouped[day],
-                "count": len(grouped[day]),
-                "has_open": has_open
-            })
-
-        # Choose which day should be opened by default:
-        # 1) day with nearest future unfinished match
-        # 2) otherwise today (MSK), if present
-        # 3) otherwise nearest future day
-        # 4) otherwise last available day
-        initial_match_id = nearest_future_match["id"] if nearest_future_match else None
-        open_day = nearest_future_match["day"] if nearest_future_match else None
-        if open_day is None:
-            open_day = next((d["key"] for d in days if d["key"] == today), None)
-        if open_day is None:
-            next_future_day = next((d for d in days if d["key"] > today), None)
-            if next_future_day:
-                open_day = next_future_day["key"]
-            elif days:
-                open_day = days[-1]["key"]
-
-        # =================================================
-        # GROUP BY MONTH
-        # =================================================
-
-        months = defaultdict(list)
-
-        for d in days:
-            day_dt = parse_dt(d["key"])
-            if day_dt:
-                month_key = f"{day_dt.year:04d}-{day_dt.month:02d}"
-            else:
-                month_key = d["key"][:7]
-            months[month_key].append(d)
-
-        grouped_months = []
-
-        for mk in sorted(months.keys()):
-            year, month = mk.split('-')
-            month_label = format_month_label(year, month)
-
-            grouped_months.append({
-                'key': mk,
-                'label': month_label,
-                'days': months[mk],
-                'count': sum(d['count'] for d in months[mk])
-            })
-
-        available_month_keys = set(months.keys())
-        default_open_month = open_day[:7] if open_day else None
-        if default_open_month not in available_month_keys:
-            default_open_month = grouped_months[-1]['key'] if grouped_months else None
-
-        open_month = (
-            requested_month
-            if requested_month in available_month_keys
-            else default_open_month
-        )
-
-        if open_month and (not open_day or not open_day.startswith(open_month)):
-            month_days = months.get(open_month, [])
-            open_day = next(
-                (d['key'] for d in month_days if d['key'] == today),
-                month_days[0]['key'] if month_days else None,
-            )
-            initial_match_id = None
+        if match_dates is None:
+            navigation = _month_navigation(raw_matches, grouped, now_msk, requested_month)
+        else:
+            navigation = {
+                "match_dates": match_dates,
+                "selected_date": selected_date,
+                "today": now_msk.date(),
+                "format_date_ru": format_date_ru,
+                "day": {"matches": grouped.get(selected_date.isoformat(), [])} if selected_date else None,
+            }
 
     except Exception:
         if request.method == 'POST' and is_ajax_request():
@@ -705,12 +693,6 @@ WHERE m.id = %s
     tournaments = all_tournaments
     active_tournaments = [t for t in tournaments if t.get("is_active")]
     tournament_state = get_tournament_state_flags(tournaments)
-    selected_tournament = next(
-        (item for item in tournaments if item.get("id") == tid),
-        None,
-    )
-    current_tournament_name = selected_tournament["name"] if selected_tournament else "Турнир"
-    current_tournament_slug = normalize_tournament_slug(current_tournament_name)
     russian_cup_header_stage = next(
         (m.get("stage") for m in raw_matches if m.get("is_russian_cup") and m.get("stage")),
         None,
@@ -718,10 +700,7 @@ WHERE m.id = %s
 
     return render_template(
         "index.html",
-        months=grouped_months,
-        open_day=open_day,
-        open_month=open_month,
-        initial_match_id=initial_match_id,
+        **navigation,
         get_flag=get_flag,
         get_club_logo=get_club_logo,
         to_msk=cached_to_msk,

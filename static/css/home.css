@@ -112,6 +112,85 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         width: 100%;
     }
 
+    .match-days {
+        --day-panel: linear-gradient(115deg, #0b326b, #104e98 56%, #083477);
+        --day-accent: #ff554b;
+        min-width: 0;
+        color: #fff;
+        background: var(--day-panel);
+        border: 1px solid rgba(255,255,255,.25);
+        border-radius: 0 0 17px 17px;
+        box-shadow: inset 0 1px rgba(255,255,255,.12);
+    }
+
+    body.tournament-rcup .match-days {
+        --day-panel: linear-gradient(115deg, #350b30, #69113b 56%, #3b092d);
+        --day-accent: var(--rcup-lime);
+        margin-bottom: 12px;
+    }
+
+    .match-days-track {
+        display: flex;
+        align-items: stretch;
+        gap: 3px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,.45) transparent;
+        padding: 5px 6px 3px;
+    }
+
+    .match-day-link {
+        position: relative;
+        display: grid;
+        place-content: center;
+        gap: 1px;
+        flex: 0 0 clamp(56px, 16%, 78px);
+        min-height: 48px;
+        color: #e3efff;
+        text-align: center;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.15;
+        border-radius: 12px;
+        scroll-snap-align: center;
+    }
+
+    .match-day-link time { font-size: 16px; font-variant-numeric: tabular-nums; }
+    .match-day-link:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+
+    .match-day-link[aria-current] {
+        color: #fff;
+        font-weight: 800;
+        background: linear-gradient(165deg, rgba(255,255,255,.31), rgba(255,255,255,.09));
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.26);
+    }
+
+    .match-day-link[aria-current]::after {
+        content: "";
+        position: absolute;
+        inset: auto 16% 2px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--day-accent);
+    }
+
+    .match-day-summary {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 10px;
+        padding: 6px 0 7px;
+        border-top: 1px solid rgba(255,255,255,.26);
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .match-day-summary h2 { margin: 0; color: inherit; font: inherit; font-weight: 800; }
+
     .month-block {
         width: 100%;
         margin-bottom: 14px;
