@@ -53,6 +53,11 @@ def seed_schedule(cur):
     for offset in cup_offsets:
         match(cup_tid, "rcup", offset, "Волна", "Балтика")
     match(cup_tid, "rcup", 100, "Волга", "Рубин", status="CANCELLED")
+    # A full matchday makes the cards scroll behind the day picker in both tournaments.
+    for tournament_id, league in ((tid, "rpl"), (cup_tid, "rcup")):
+        match(tournament_id, league, 1, "Акрон", "Рубин", 19)
+        match(tournament_id, league, 1, "Крылья Советов", "Ростов", 20)
+        match(tournament_id, league, 1, "Локомотив", "Краснодар", 21)
 
     def dates(offsets):
         return [(today + timedelta(days=offset)).isoformat() for offset in offsets]

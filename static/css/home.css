@@ -112,32 +112,29 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         width: 100%;
     }
 
-    .home-screen--match-days { gap: 0; }
-    .container:has(.home-screen--match-days) { padding-top: 6px; }
+    .match-days-header {
+        position: sticky;
+        top: 0;
+        z-index: 900;
+    }
+
+    .match-days-header > .header { position: relative; }
+    .match-days-header > .container { padding-block: 6px 0; }
+    .match-days-header + .container { padding-top: 7px; }
 
     .match-days {
-        --day-tint: rgba(39, 107, 184, .8);
-        --day-depth: rgba(10, 64, 144, .86);
-        --day-rim: #b6e4ff;
         --day-frost: #c3def6;
         --day-ink: #10254d;
+        position: relative;
+        z-index: 0;
         min-width: 0;
-        margin-bottom: 7px;
         padding: 2px 6px 3px;
-        color: #fff;
-        border: 1px solid var(--day-rim);
+        color: var(--glass-ink);
+        border: 1px solid transparent;
         border-radius: 17px;
-        background:
-            radial-gradient(ellipse at 4% 0, rgba(255,255,255,.48), transparent 34%) top / 100% 9px no-repeat,
-            linear-gradient(150deg, var(--day-tint), var(--day-depth) 78%);
-        box-shadow: inset 1px 1px 2px rgba(255,255,255,.72),
-                    inset 0 -2px 4px rgba(255,255,255,.26), 0 2px 5px rgba(10,21,45,.22);
     }
 
     body.tournament-rcup .match-days {
-        --day-tint: rgba(132, 40, 77, .85);
-        --day-depth: rgba(73, 14, 52, .9);
-        --day-rim: #f0c4d7;
         --day-frost: #ead2df;
         --day-ink: #35152a;
     }
@@ -190,6 +187,7 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
 
     .match-day-link[aria-current] time {
         color: var(--day-ink);
+        text-shadow: none;
         background:
             radial-gradient(ellipse at top left, #fff, transparent 46%),
             linear-gradient(130deg, #edf5fd, var(--day-frost) 74%, #f9fbff);
@@ -200,7 +198,6 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
     .match-day-link:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
     @media (prefers-reduced-transparency: reduce) {
-        .match-days { background: var(--day-ink); box-shadow: none; }
         .match-day-link[aria-current] time { background: #fff; box-shadow: none; }
     }
 

@@ -277,7 +277,7 @@ class BetsSheetUiTests(unittest.TestCase):
 
     def test_home_css_has_stable_cache_busting_version(self):
         template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("home.css', v='compact-glass-days-20261210'", template)
+        self.assertIn("home.css', v='sticky-glass-days-20261210'", template)
 
     def test_rpl_finished_background_is_dark_and_disables_light_overlays(self):
         css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")

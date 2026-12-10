@@ -1504,7 +1504,7 @@ body {
                 backdrop-filter: none;
             }
         }
-        body .bottom-nav.glass-nav {
+        body :is(.bottom-nav, .match-days).glass-nav {
             --glass-fill: rgba(242, 249, 255, .87);
             --glass-solid: #eef6fc;
             --glass-ink: #26465d;
@@ -1523,20 +1523,20 @@ body {
             --glass-active: white;
             --glass-chip: rgba(67, 144, 242, .43);
         }
-        body.tournament-rpl .bottom-nav.glass-nav {
+        body.tournament-rpl .glass-nav {
             --glass-fill: rgba(255, 255, 255, .28);
             --glass-solid: #edf3fa;
             --glass-ink: #101e30;
             --glass-active: #081529;
             --glass-chip: rgba(255, 255, 255, .42);
-            --glass-blur: 3px;
+            --nav-glass-blur: 3px;
             text-shadow: 0 0 2px white, 0 1px 2px white;
         }
         body.tournament-rpl .bottom-nav.glass-nav .nav-icon {
             opacity: 1;
             filter: brightness(0) drop-shadow(0 0 1px white) drop-shadow(0 1px 1px white);
         }
-        body.tournament-rcup .bottom-nav.glass-nav {
+        body.tournament-rcup .glass-nav {
             --glass-fill: rgba(60, 9, 41, .81);
             --glass-solid: #3c0929;
             --glass-ink: #fff3f6;
@@ -1552,7 +1552,7 @@ body {
             box-shadow: inset 0 1px rgba(255,255,255,.38), inset 0 -1px rgba(0,0,0,.1);
         }
         @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-            body .bottom-nav.glass-nav { background: transparent; }
+            body :is(.bottom-nav, .match-days).glass-nav { background: transparent; }
             .glass-nav::before, .glass-nav::after {
                 content: "";
                 position: absolute;
@@ -1566,8 +1566,8 @@ body {
                             inset 0 1px rgba(255,255,255,.44),
                             inset 0 -1px rgba(255,255,255,.18);
                 background: var(--glass-fill);
-                -webkit-backdrop-filter: blur(var(--glass-blur, 7px)) saturate(1.25);
-                backdrop-filter: blur(var(--glass-blur, 7px)) saturate(1.25);
+                -webkit-backdrop-filter: blur(var(--nav-glass-blur, 7px)) saturate(1.25);
+                backdrop-filter: blur(var(--nav-glass-blur, 7px)) saturate(1.25);
             }
             .glass-nav::after {
                 /* Sample the page at the rim before the frosted face is painted. */
@@ -1575,10 +1575,10 @@ body {
                 -webkit-backdrop-filter: saturate(1.35);
                 backdrop-filter: url(#nav-refraction) saturate(1.35);
             }
-            .glass-nav > a, .glass-nav > form { position: relative; }
+            .glass-nav > * { position: relative; }
         }
         @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-            body .bottom-nav.glass-nav { background: var(--glass-solid); }
+            body :is(.bottom-nav, .match-days).glass-nav { background: var(--glass-solid); }
             .glass-nav::before, .glass-nav::after { display: none; }
         }
     </style>
@@ -1615,6 +1615,7 @@ body {
 
     <div class="app-shell">
 
+        {% block site_header %}
         <header class="header">
             <div class="header-inner">
                 <div class="app-title-stack">
@@ -1636,6 +1637,7 @@ body {
                 {% endif %}
             </div>
         </header>
+        {% endblock %}
 
         <main class="container">
             {% with messages = get_flashed_messages(with_categories=true) %}
