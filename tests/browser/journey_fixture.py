@@ -16,6 +16,8 @@ sys.path.insert(0, str(ROOT))
 def seed_schedule(cur):
     msk = ZoneInfo("Europe/Moscow")
     today = datetime.now(msk).date()
+    rpl_offsets = [-90, -60, -45, -30, -22, -9, 0, 1, 7, 60]
+    cup_offsets = [-31, 1, 45]
 
     def tournament(name):
         cur.execute(
@@ -30,16 +32,15 @@ def seed_schedule(cur):
         status = status or ("FINISHED" if offset < 0 else "SCHEDULED")
         cur.execute("""
             INSERT INTO matches(tournament_id,league,home_team,away_team,kickoff_time,deadline,
-                                status,home_score,away_score)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+                                status,home_score,away_score,round_number)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
         """, (tid, league, home, away, kickoff, kickoff - timedelta(hours=5), status,
-              1 if status == "FINISHED" else None, 0 if status == "FINISHED" else None))
+              1 if status == "FINISHED" else None, 0 if status == "FINISHED" else None,
+              rpl_offsets.index(offset) + 1 if league == "rpl" else None))
         return cur.fetchone()[0]
 
     tid = tournament("Чемпионат России 🇷🇺")
     cup_tid = tournament("Кубок России")
-    rpl_offsets = [-90, -60, -45, -30, -22, -9, 0, 1, 7, 60]
-    cup_offsets = [-31, 1, 45]
     # The first kickoff falls on the previous UTC date; both games share a Moscow day.
     first_ids = [
         match(tid, "rpl", -90, "Крылья Советов", "Локомотив", 0, 15),
