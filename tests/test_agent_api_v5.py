@@ -34,7 +34,7 @@ def test_reconcile_rpl_splits_existing_and_missing(client):
 
 def test_reconcile_rcup_is_read_only(client):
     conn = MagicMock(); cur = MagicMock(); conn.cursor.return_value = cur
-    cur.fetchone.side_effect = [None, (777, "FINISHED", 2, 1)]
+    cur.fetchall.side_effect = [[], [(777, "ЦСКА", "Локомотив", None, None, "FINISHED", 2, 1, "", "russian_cup", "rcup", 6)]]
     with patch("app.routes.agent_api.get_db", return_value=conn), patch("app.routes.agent_api.get_russian_cup_tournament", return_value={"id": 6}):
         r = client.post("/api/agent/v1/russian-cup/matches/reconcile", headers=auth(), json={"matches": [
             {"home_team":"Зенит","away_team":"Спартак","date":"2099-12-30","time":"19:00","stage":"Групповой этап","round":99},
