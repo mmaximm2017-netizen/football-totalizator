@@ -4,7 +4,7 @@
         {% for date in match_dates %}
         <a class="match-day-link" data-no-transition
            href="{{ url_for('main.index', tid=current_tournament_id, day=date.isoformat(), league=request.args.get('league')) }}"
-           aria-label="{{ format_date_ru(date.isoformat()) }}{% if date == today %}, сегодня{% endif %}"
+           title="{{ format_date_ru(date.isoformat()) }}"
            {% if date == selected_date %}aria-current="page"{% endif %}>
             <span>{{ 'Сегодня' if date == today else weekdays[date.weekday()] }}</span>
             <time datetime="{{ date.isoformat() }}">{{ date.strftime('%d.%m') }}</time>
