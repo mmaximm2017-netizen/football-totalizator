@@ -123,6 +123,13 @@ const AxeBuilder = require('@axe-core/playwright').default;
         await ready();
       };
       const checkPinnedDays = async league => {
+        for (const surface of [picker, nav]) {
+          const glass = await surface.evaluate(el => {
+            const face = getComputedStyle(el, '::before');
+            return [getComputedStyle(el).backgroundColor, face.backgroundColor, face.backdropFilter];
+          });
+          assert.deepEqual(glass, ['rgba(0, 0, 0, 0)', 'rgba(255, 255, 255, 0.28)', 'blur(3px) saturate(1.25)']);
+        }
         if (league === 'cup') {
           const background = el => getComputedStyle(el).backgroundColor;
           const button = cards.first().locator('.stepper-btn:enabled').first();
