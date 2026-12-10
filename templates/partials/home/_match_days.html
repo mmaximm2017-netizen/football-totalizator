@@ -1,5 +1,5 @@
-<div class="match-days">
-    <nav class="match-days-track" aria-label="Игровые дни">
+<nav class="match-days glass-nav" aria-label="Игровые дни">
+    <div class="match-days-track">
         {% set months = ('ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК') %}
         {% set weekdays = ('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс') %}
         {% for date in match_dates %}
@@ -14,9 +14,9 @@
             </time>
         </a>
         {% endfor %}
-    </nav>
+    </div>
     <div class="match-day-summary">
         <h2 id="selected-match-date">{{ format_date_ru(selected_date.isoformat()).removesuffix(' г.') }}</h2>
         <span data-match-count="{{ day.matches|length }}">Матчей {{ day.matches|length }}</span>
     </div>
-</div>
+</nav>

@@ -78,14 +78,15 @@ const AxeBuilder = require('@axe-core/playwright').default;
       assert.equal(await page.locator('[data-tournament-sheet-close]').evaluate(el=>document.activeElement===el),true);
       await page.keyboard.press('Escape');
       assert.equal(await tournament.evaluate(el=>document.activeElement===el),true);
-      const track = page.getByRole('navigation', {name:'Игровые дни'});
+      const picker = page.getByRole('navigation', {name:'Игровые дни'});
+      const track = picker.locator('.match-days-track');
       const selected = track.locator('a[aria-current="page"]');
       const cards = page.locator('.match-card-v2');
       const checkDates = async (dates, selectedDate) => {
         assert.deepEqual(await track.locator('time').evaluateAll(nodes => nodes.map(n => n.dateTime)), dates);
         assert.equal(await selected.locator('time').getAttribute('datetime'), selectedDate);
         assert.equal(await selected.locator('.match-day-number').innerText(), selectedDate.slice(-2));
-        const panel = await page.locator('.match-days').boundingBox();
+        const panel = await picker.boundingBox();
         const box = await selected.boundingBox();
         assert.ok(panel && panel.height <= 70, `Day picker height: ${panel?.height}px`);
         assert.ok(box && box.width >= 44 && box.height >= 44, 'Day has a full touch target');
@@ -109,6 +110,32 @@ const AxeBuilder = require('@axe-core/playwright').default;
         await page.locator(`.tournament-item[data-tid="${tid}"]`).click();
         await page.waitForURL(url => url.searchParams.get('tid') === String(tid));
         await ready();
+      };
+      const checkPinnedDays = async league => {
+        const header = page.locator('.header');
+        const headerBox = await header.boundingBox();
+        const panel = await picker.boundingBox();
+        const firstCard = await cards.first().boundingBox();
+        const gap = panel.y - (headerBox.y + headerBox.height);
+        assert.ok(gap >= 0 && gap <= 8, 'Day picker is directly below the header');
+        const bottom = await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight);
+        assert.ok(bottom > 300, 'Fixture includes a scrollable matchday');
+        for (const top of [bottom, 145]) {
+          await page.evaluate(y => window.scrollTo({top:y, behavior:'instant'}), top);
+          assert.ok(Math.abs((await picker.boundingBox()).y - panel.y) <= 1, 'Day picker stays pinned');
+          assert.ok(Math.abs((await header.boundingBox()).y - headerBox.y) <= 1, 'Header stays pinned');
+          assert.ok(Math.abs(firstCard.y - (await cards.first().boundingBox()).y - top) <= 1, 'Cards scroll');
+          assert.ok(await selected.evaluate(link => {
+            const rect = link.getBoundingClientRect();
+            return link.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }), 'Dates remain tappable over the cards');
+        }
+        await page.screenshot({path:`test-results/site-journey/match-days-pinned-${league}-${width}.png`,animations:'disabled'});
+        const refracted = await picker.screenshot({animations:'disabled'});
+        const flat = await page.addStyleTag({content:'.match-days.glass-nav::after {backdrop-filter:saturate(1.35)}'});
+        const plain = await picker.screenshot({animations:'disabled'});
+        await flat.evaluate(el => el.remove());
+        assert.ok(!refracted.equals(plain), 'Glass rim visibly refracts the match card underneath');
       };
 
       await checkDates(fixture.rpl_dates, fixture.today);
@@ -138,15 +165,18 @@ const AxeBuilder = require('@axe-core/playwright').default;
 
       await switchTournament(fixture.cup_tid);
       await checkDates(fixture.cup_dates, fixture.tomorrow);
-      assert.equal(await cards.count(), 1);
+      assert.equal(await cards.count(), 4);
       assert.equal(await cards.first().getAttribute('data-league'), 'rcup');
       await page.screenshot({path:`test-results/site-journey/match-days-cup-${width}.png`,animations:'disabled'});
+      await checkPinnedDays('cup');
       await openDay(fixture.cup_dates[0]);
       assert.equal(await cards.first().getAttribute('data-finished'), '1');
       await switchTournament(fixture.tid);
       await openDay(fixture.tomorrow);
       await checkDates(fixture.rpl_dates, fixture.tomorrow);
       await page.screenshot({path:`test-results/site-journey/match-days-rpl-${width}.png`,animations:'disabled'});
+      await checkPinnedDays('rpl');
+      await page.evaluate(() => window.scrollTo({top:0, behavior:'instant'}));
       const card = page.locator(`.match-card-v2[data-match-id="${fixture.mid}"]`);
       for (const [name, goals] of [['home_goals', 2], ['away_goals', 1]]) {
         const stepper = card.locator('[data-stepper]').filter({has: page.locator(`[name="${name}"]`)});

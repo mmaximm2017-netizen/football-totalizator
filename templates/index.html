@@ -1,15 +1,10 @@
 {% extends "base.html" %}
 {% block extra_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='compact-glass-days-20261210') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='sticky-glass-days-20261210') }}">
 <style>
     /* Fragment URL resolves against this document, which owns the shared rim filter. */
     @media not (prefers-reduced-transparency: reduce) {
         @media (forced-colors: none) {
-            .match-days {
-                -webkit-backdrop-filter: blur(2px) saturate(1.15);
-                backdrop-filter: url(#nav-refraction) blur(2px) saturate(1.15);
-            }
-
             body.tournament-rpl .match-card-v2.match-card-v2--rpl:not(.closed):not(.finished) {
                 & :is(.score-stepper, .save-btn-v2) {
                     /* Put reflections on the face so the lens reads even over a flat card. */
@@ -58,6 +53,19 @@
         }
     }
 </style>
+{% endblock %}
+
+{% block site_header %}
+    {% if match_dates %}
+    <div class="match-days-header">
+        {{ super() }}
+        <div class="container">
+            {% include 'partials/home/_match_days.html' %}
+        </div>
+    </div>
+    {% else %}
+        {{ super() }}
+    {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -186,10 +194,9 @@
     </div>
 </div>
 
-<div class="home-screen{% if match_dates %} home-screen--match-days{% endif %}">
+<div class="home-screen">
 
 {% if match_dates %}
-{% include 'partials/home/_match_days.html' %}
 {% include 'partials/home/_day_block.html' %}
 {% elif months %}
 {% for month in months %}
