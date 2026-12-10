@@ -1,6 +1,5 @@
 from app.db import close_db, get_db
 from app.services.tournament_service import (
-    get_active_tournament_id,
     get_tournament_by_id,
 )
 from app.utils import utc_now
@@ -162,20 +161,6 @@ def get_latest_tournament_id(cur=None):
     finally:
         if conn is not None:
             close_db(conn, cur)
-
-
-def get_current_tournament_id():
-    """Compatibility current-context lookup for non-route callers."""
-    return (
-        get_nearest_upcoming_tournament_id()
-        or get_first_active_tournament_id()
-        or get_active_tournament_id()
-    )
-
-
-def get_current_tournament():
-    tournament_id = get_current_tournament_id()
-    return get_tournament_by_id(tournament_id) if tournament_id else None
 
 
 def get_selected_tournament_id(requested_tid, cur=None):

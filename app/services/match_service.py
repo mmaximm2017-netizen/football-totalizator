@@ -1,7 +1,6 @@
 # app/services/match_service.py
 import json
 import logging
-import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import requests
@@ -13,16 +12,13 @@ from app.services.sync_history_service import (
     finish_sync_run,
     recover_stale_syncs,
 )
-from app.utils import translate_name, parse_utc_time, utc_now
+from app.utils import translate_name
 from app.services.wc_playoff_service import infer_playoff_stage_from_api, is_wc2026_playoff_match
 
 logger = logging.getLogger(__name__)
 
 MSK = ZoneInfo("Europe/Moscow")
 SYNC_LOCK_KEY = 88422031
-# Кеширование матчей
-_last_update_time = 0
-_cache_duration = 60  # секунд (1 минута)
 
 def _empty_sync_summary():
     return {
@@ -144,19 +140,6 @@ def get_tournament_id_by_name(cur, name):
     )
     row = cur.fetchone()
     return row[0] if row else None
-
-def should_update():
-    conn = get_db(); cur = conn.cursor()
-    try:
-        cur.execute("SELECT MAX(kickoff_time) FROM matches")
-        last = cur.fetchone()[0]
-        if last:
-            last_update = parse_utc_time(last)
-            if last_update and utc_now() - last_update <= timedelta(minutes=55): return False
-    except Exception as e:
-        logger.warning("Failed to check whether match sync is needed: %s", e)
-    finally: close_db(conn, cur)
-    return True
 
 def update_matches():
     summary = _empty_sync_summary()
@@ -646,18 +629,3 @@ def run_sync_with_lock(strict_lock=False):
         raise
     finally:
         release_sync_lock(lock_conn, lock_cur)
-
-def update_matches_safe():
-    global _last_update_time
-    if not should_update():
-        logger.info("Обновление не требуется")
-        summary = _empty_sync_summary()
-        summary["skipped"] = "not_needed"
-        return summary
-    if time.time() - _last_update_time < _cache_duration:
-        logger.info("Обновление не требуется (кеш)")
-        summary = _empty_sync_summary()
-        summary["skipped"] = "cache"
-        return summary
-    _last_update_time = time.time()
-    return run_sync_with_lock()

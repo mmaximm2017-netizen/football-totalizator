@@ -52,4 +52,4 @@
 
 ## Совместимость
 
-`app/services/point_service.py` оставлен как совместимый слой и делегирует в новый сервис.
+Неиспользуемый слой `app/services/point_service.py` удалён; вызывающий код использует `app/services/scoring_recalculation_service.py` напрямую.

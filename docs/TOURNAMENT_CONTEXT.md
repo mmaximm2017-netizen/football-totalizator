@@ -8,8 +8,7 @@
 
 Основные функции:
 
-- `get_current_tournament_id()` - текущий турнир для главной и общего match-контекста.
-- `get_current_tournament()` - объект текущего турнира.
+- `get_selected_tournament_id(requested_tid, cur=None)` - канонический выбор турнира; неиспользуемые compatibility helpers удалены.
 - `get_requested_or_current_tournament_id(requested_id)` - использовать `tid` из запроса или текущий турнир.
 - `get_table_tournament_id(requested_id)` - выбор для таблицы с прежним fallback на последний турнир.
 - `get_profile_tournament_id(requested_id, active_tournaments)` - выбор для профиля с прежним приоритетом первого active-турнира.
