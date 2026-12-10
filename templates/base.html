@@ -1523,13 +1523,15 @@ body {
             --glass-active: white;
             --glass-chip: rgba(67, 144, 242, .43);
         }
-        body.tournament-rpl .glass-nav {
+        body:is(.tournament-rpl, .tournament-rcup) .glass-nav {
+            --nav-glass-blur: 3px;
             --glass-fill: rgba(255, 255, 255, .28);
+        }
+        body.tournament-rpl .glass-nav {
             --glass-solid: #edf3fa;
             --glass-ink: #101e30;
             --glass-active: #081529;
             --glass-chip: rgba(255, 255, 255, .42);
-            --nav-glass-blur: 3px;
             text-shadow: 0 0 2px white, 0 1px 2px white;
         }
         body.tournament-rpl .bottom-nav.glass-nav .nav-icon {
@@ -1537,11 +1539,15 @@ body {
             filter: brightness(0) drop-shadow(0 0 1px white) drop-shadow(0 1px 1px white);
         }
         body.tournament-rcup .glass-nav {
-            --glass-fill: rgba(60, 9, 41, .81);
             --glass-solid: #3c0929;
             --glass-ink: #fff3f6;
             --glass-active: white;
-            --glass-chip: rgba(207, 48, 86, .46);
+            --glass-chip: rgba(92, 12, 55, .38);
+            text-shadow: 0 1px 2px #280622, 0 0 2px #280622;
+        }
+        body.tournament-rcup .bottom-nav.glass-nav .nav-icon {
+            opacity: 1;
+            filter: brightness(0) invert(1) drop-shadow(0 1px 1px #280622);
         }
         body.tournament-wc2026 .bottom-nav.glass-nav { --glass-chip: rgba(143, 125, 35, .50); }
         body .bottom-nav.glass-nav > a,
