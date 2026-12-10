@@ -112,69 +112,100 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         width: 100%;
     }
 
+    .home-screen--match-days { gap: 0; }
+    .container:has(.home-screen--match-days) { padding-top: 6px; }
+
     .match-days {
-        --day-panel: linear-gradient(115deg, #0b326b, #104e98 56%, #083477);
-        --day-accent: #ff554b;
+        --day-tint: rgba(39, 107, 184, .8);
+        --day-depth: rgba(10, 64, 144, .86);
+        --day-rim: #b6e4ff;
+        --day-frost: #c3def6;
+        --day-ink: #10254d;
         min-width: 0;
+        margin-bottom: 7px;
+        padding: 2px 6px 3px;
         color: #fff;
-        background: var(--day-panel);
-        border: 1px solid rgba(255,255,255,.25);
-        border-radius: 0 0 17px 17px;
-        box-shadow: inset 0 1px rgba(255,255,255,.12);
+        border: 1px solid var(--day-rim);
+        border-radius: 17px;
+        background:
+            radial-gradient(ellipse at 4% 0, rgba(255,255,255,.48), transparent 34%) top / 100% 9px no-repeat,
+            linear-gradient(150deg, var(--day-tint), var(--day-depth) 78%);
+        box-shadow: inset 1px 1px 2px rgba(255,255,255,.72),
+                    inset 0 -2px 4px rgba(255,255,255,.26), 0 2px 5px rgba(10,21,45,.22);
     }
 
     body.tournament-rcup .match-days {
-        --day-panel: linear-gradient(115deg, #350b30, #69113b 56%, #3b092d);
-        --day-accent: var(--rcup-lime);
-        margin-bottom: 12px;
+        --day-tint: rgba(132, 40, 77, .85);
+        --day-depth: rgba(73, 14, 52, .9);
+        --day-rim: #f0c4d7;
+        --day-frost: #ead2df;
+        --day-ink: #35152a;
     }
 
     .match-days-track {
         display: flex;
-        align-items: stretch;
-        gap: 3px;
         overflow-x: auto;
         overscroll-behavior-x: contain;
-        scroll-snap-type: x proximity;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(255,255,255,.45) transparent;
-        padding: 5px 6px 3px;
+        scroll-snap-type: x mandatory;
+    }
+
+    @media (max-width: 768px), (pointer: coarse) {
+        .match-days-track { scrollbar-width: none; }
+        .match-days-track::-webkit-scrollbar { display: none; }
     }
 
     .match-day-link {
-        position: relative;
         display: grid;
-        place-content: center;
-        gap: 1px;
-        flex: 0 0 clamp(56px, 16%, 78px);
-        min-height: 48px;
-        color: #e3efff;
+        place-items: center;
+        flex: 0 0 20%;
+        min-width: 0;
+        min-height: 44px;
+        color: inherit;
         text-align: center;
         text-decoration: none;
-        font-size: 13px;
-        font-weight: 650;
-        line-height: 1.15;
-        border-radius: 12px;
         scroll-snap-align: center;
     }
 
-    .match-day-link time { font-size: 16px; font-variant-numeric: tabular-nums; }
-    .match-day-link:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+    /* Centre short schedules; auto margins collapse when there are more than five days. */
+    .match-day-link:first-child { margin-inline-start: auto; }
+    .match-day-link:last-child { margin-inline-end: auto; }
 
-    .match-day-link[aria-current] {
-        color: #fff;
-        font-weight: 800;
-        background: linear-gradient(165deg, rgba(255,255,255,.31), rgba(255,255,255,.09));
-        box-shadow: inset 0 0 0 1px rgba(255,255,255,.26);
+    .match-day-link time {
+        display: grid;
+        align-content: center;
+        width: min(60px, calc(100% - 4px));
+        min-height: 44px;
+        border-radius: 13px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.1;
     }
 
-    .match-day-link[aria-current]::after {
-        content: "";
-        position: absolute;
-        inset: auto 16% 2px;
-        height: 3px;
-        border-radius: 2px;
-        background: var(--day-accent);
+    .match-day-number {
+        font-size: 20px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.05;
+    }
+
+    .match-day-link[aria-current] time {
+        color: var(--day-ink);
+        background:
+            radial-gradient(ellipse at top left, #fff, transparent 46%),
+            linear-gradient(130deg, #edf5fd, var(--day-frost) 74%, #f9fbff);
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), inset 1px 2px 2px #fff,
+                    inset -1px -2px 3px rgba(60,77,104,.28), 0 1px 2px rgba(10,21,45,.28);
+    }
+
+    .match-day-link:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+    @media (prefers-reduced-transparency: reduce) {
+        .match-days { background: var(--day-ink); box-shadow: none; }
+        .match-day-link[aria-current] time { background: #fff; box-shadow: none; }
+    }
+
+    @media (forced-colors: active) {
+        .match-day-link[aria-current] time { outline: 2px solid Highlight; outline-offset: -3px; }
     }
 
     .match-day-summary {
@@ -182,11 +213,10 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         align-items: baseline;
         justify-content: space-between;
         gap: 8px;
-        margin: 0 10px;
-        padding: 6px 0 7px;
-        border-top: 1px solid rgba(255,255,255,.26);
-        font-size: 13px;
+        margin: 1px 5px 0;
+        font-size: 12px;
         font-weight: 700;
+        line-height: 1.15;
     }
 
     .match-day-summary h2 { margin: 0; color: inherit; font: inherit; font-weight: 800; }
