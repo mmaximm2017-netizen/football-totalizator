@@ -434,34 +434,21 @@ def _prepare_rcup_batch(cur, tournament_id, raw_matches):
             errors.append(f"Матч {index}: дубликат внутри запроса")
             continue
         seen.add(duplicate_key)
-        cur.execute(
-            """
-            SELECT id FROM matches
-            WHERE tournament_id = %s
-              AND league = 'rcup'
-              AND home_team = %s
-              AND away_team = %s
-              AND kickoff_time = %s
-            """,
-            (tournament_id, item["home_team"], item["away_team"], kickoff_utc),
-        )
-        existing = cur.fetchone()
+        existing = _find_rcup_matches(cur, tournament_id, item["home_team"], item["away_team"], kickoff=kickoff_utc)
         if existing:
-            errors.append(f"Матч {index}: уже существует (id={existing[0]})")
+            errors.append(f"Матч {index}: уже существует (id={existing[0]['id']})")
             continue
         item["kickoff_time_utc"] = kickoff_utc.isoformat()
         prepared.append(item)
     return prepared, errors
 
 
-def _find_rcup_matches(cur, tournament_id, home_team, away_team, date_filter=""):
-    clauses = [
-        "tournament_id = %s",
-        "league = 'rcup'",
-        "home_team = %s",
-        "away_team = %s",
-    ]
-    params = [tournament_id, home_team, away_team]
+def _find_rcup_matches(cur, tournament_id, home_team, away_team, date_filter="", *, kickoff=None):
+    clauses = ["tournament_id = %s", "league = 'rcup'"]
+    params = [tournament_id]
+    if kickoff is not None:
+        clauses.append("kickoff_time = %s")
+        params.append(kickoff)
     if date_filter:
         clauses.append("(kickoff_time AT TIME ZONE 'Europe/Moscow')::date = %s::date")
         params.append(date_filter)
@@ -473,12 +460,18 @@ def _find_rcup_matches(cur, tournament_id, home_team, away_team, date_filter="")
         FROM matches
         WHERE {' AND '.join(clauses)}
         ORDER BY kickoff_time DESC NULLS LAST, id DESC
-        LIMIT 10
         """,
         tuple(params),
     )
-    return [_match_json(row) for row in cur.fetchall()]
-
+    # Manually entered fixtures may predate the catalog and store a city or a former name.
+    matches = []
+    for row in cur.fetchall():
+        match = _match_json(row)
+        if (match["home_team"], match["away_team"]) == (home_team, away_team):
+            matches.append(match)
+            if len(matches) == 10:
+                break
+    return matches
 
 
 def _reconcile_candidate_batch(cur, tournament_id, league, raw_matches, normalizer):
@@ -505,19 +498,23 @@ def _reconcile_candidate_batch(cur, tournament_id, league, raw_matches, normaliz
             continue
         seen.add(key)
 
-        cur.execute(
-            """
-            SELECT id, status, home_score, away_score
-            FROM matches
-            WHERE tournament_id = %s AND league = %s
-              AND home_team = %s AND away_team = %s AND kickoff_time = %s
-            LIMIT 1
-            """,
-            (tournament_id, league, item["home_team"], item["away_team"], kickoff_utc),
-        )
-        row = cur.fetchone()
         candidate = dict(item)
         candidate["kickoff_time_utc"] = kickoff_utc.isoformat()
+        if league == "rcup":
+            found = _find_rcup_matches(cur, tournament_id, item["home_team"], item["away_team"], kickoff=kickoff_utc)
+            row = tuple(found[0][field] for field in ("id", "status", "home_score", "away_score")) if found else None
+        else:
+            cur.execute(
+                """
+                SELECT id, status, home_score, away_score
+                FROM matches
+                WHERE tournament_id = %s AND league = %s
+                  AND home_team = %s AND away_team = %s AND kickoff_time = %s
+                LIMIT 1
+                """,
+                (tournament_id, league, item["home_team"], item["away_team"], kickoff_utc),
+            )
+            row = cur.fetchone()
         if row:
             existing.append({"id": row[0], "status": row[1], "home_score": row[2], "away_score": row[3], **candidate})
         else:
@@ -863,10 +860,14 @@ def _match_identity(cur, match_id):
 def _match_json(row):
     kickoff = row[3]
     deadline = row[4]
+    home_team, away_team = row[1:3]
+    if row[10] == "rcup":
+        home_team = match_russian_cup_team(home_team)[0] or home_team
+        away_team = match_russian_cup_team(away_team)[0] or away_team
     return {
         "id": row[0],
-        "home_team": row[1],
-        "away_team": row[2],
+        "home_team": home_team,
+        "away_team": away_team,
         "kickoff_time": kickoff.isoformat() if kickoff else None,
         "kickoff_time_msk": kickoff.astimezone(MSK).isoformat() if kickoff else None,
         "deadline": deadline.isoformat() if deadline else None,
