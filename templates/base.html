@@ -1483,6 +1483,8 @@ body {
     {% if session.user_id %}
     <style>
         .header .tournament-trigger[data-tournament-sheet-open] {
+            position: relative;
+            overflow: hidden;
             border-radius: 999px;
             border: 1px solid rgba(255,255,255,.52);
             background: linear-gradient(155deg, rgba(255,255,255,.22), rgba(255,255,255,.04) 60%);
@@ -1490,6 +1492,14 @@ body {
                         0 2px 6px rgba(0,0,0,.12);
             -webkit-backdrop-filter: blur(2px) saturate(1.12);
             backdrop-filter: url(#nav-refraction) blur(1px) saturate(1.12);
+        }
+        .tournament-glint {
+            position: absolute;
+            pointer-events: none;
+            inset: 0 auto 0 0;
+            width: 34px;
+            opacity: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent);
         }
         .header .tournament-trigger[data-tournament-sheet-open]:active {
             background-color: rgba(255,255,255,.12);
@@ -1638,7 +1648,7 @@ body {
 
                 {% if tournament_items %}
                 <button type="button" class="tournament-trigger" data-tournament-sheet-open aria-haspopup="dialog" aria-expanded="false" aria-controls="tournament-dialog">
-                    🏆 {{ current_t_name }}{% if current_archive.value %} <span class="archive-badge">Архив</span>{% endif %} ▼
+                    <span aria-hidden="true" class="tournament-glint"></span>🏆 {{ current_t_name }}{% if current_archive.value %} <span class="archive-badge">Архив</span>{% endif %} ▼
                 </button>
                 {% endif %}
             </div>
@@ -1777,6 +1787,20 @@ body {
         const tournamentOverlay = document.querySelector('[data-tournament-sheet-overlay]');
         const tournamentPanel = document.querySelector('[data-tournament-sheet-panel]');
         const tournamentClose = document.querySelector('[data-tournament-sheet-close]');
+
+        tournamentTrigger?.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button !== 0 ||
+                matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)').matches) return;
+            const glint = tournamentTrigger.querySelector('.tournament-glint');
+            if (!glint?.animate) return;
+            const rect = tournamentTrigger.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            glint.animate([
+                { transform: 'translateX(' + (x - 34) + 'px) skewX(-20deg)', opacity: 0 },
+                { opacity: .85, offset: .35 },
+                { transform: 'translateX(' + (x + 36) + 'px) skewX(-20deg)', opacity: 0 }
+            ], {duration: 240, easing: 'ease-out'});
+        });
 
         function openTournamentSheet() {
             if (!tournamentOverlay || !tournamentPanel) return;

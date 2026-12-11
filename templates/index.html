@@ -52,6 +52,46 @@
             }
         }
     }
+    .prediction-receipt {
+        position: fixed;
+        z-index: 99999;
+        bottom: var(--bets-sheet-bottom-clearance, 88px);
+        left: 50%;
+        transform: translateX(-50%);
+        pointer-events: none;
+        white-space: nowrap;
+        padding: 9px 16px;
+        border: 1px solid rgba(255,255,255,.7);
+        border-radius: 22px;
+        background: #19304a;
+        color: white;
+        font-weight: 700;
+        text-shadow: 0 1px 2px #142435;
+        box-shadow: inset 0 1px rgba(255,255,255,.5), 0 3px 12px #17243340;
+    }
+    .prediction-receipt:empty { opacity: 0; }
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        @media not (prefers-reduced-transparency: reduce) {
+            @media (forced-colors: none) {
+                .prediction-receipt {
+                    background: rgba(15,35,55,.73);
+                    -webkit-backdrop-filter: blur(3px);
+                    backdrop-filter: url(#nav-refraction) blur(2px);
+                }
+                body.tournament-rcup .prediction-receipt { background: rgba(55,8,43,.76); }
+                body:is(.tournament-rpl,.tournament-rcup) .bets-sheet.predictions-sheet {
+                    --sheet-paper: #edf5ff;
+                    border-top: 1px solid rgba(255,255,255,.8);
+                    background: linear-gradient(to bottom, rgba(255,255,255,.26), transparent 16px,
+                        var(--sheet-paper) 42px);
+                    box-shadow: inset 0 2px 3px rgba(255,255,255,.65), 0 -8px 26px #16213940;
+                    -webkit-backdrop-filter: blur(2px);
+                    backdrop-filter: url(#nav-refraction) blur(1px);
+                }
+                body.tournament-rcup .bets-sheet.predictions-sheet { --sheet-paper: #31072b; }
+            }
+        }
+    }
 </style>
 {% endblock %}
 
@@ -796,6 +836,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    const receipt = document.createElement('div');
+    receipt.className = 'prediction-receipt';
+    receipt.setAttribute('role', 'status');
+    document.body.append(receipt);
+    let receiptTimer;
     const forms = document.querySelectorAll('.predict-form-v2');
 
     forms.forEach(function (form) {
@@ -821,8 +866,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             form.dataset.saving = '1';
             const originalText = button.textContent;
-            const homeInput = form.querySelector('input[name="home_goals"]');
-            const awayInput = form.querySelector('input[name="away_goals"]');
+            const homeInput = form.elements.namedItem('home_goals');
+            const awayInput = form.elements.namedItem('away_goals');
             const submittedHome = homeInput ? homeInput.value : '';
             const submittedAway = awayInput ? awayInput.value : '';
             const formData = new FormData(form);
@@ -893,6 +938,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const home = data.home_goals ?? submittedHome;
                 const away = data.away_goals ?? submittedAway;
+
+                syncBetsSheetBottomClearance();
+                receipt.textContent = 'Прогноз сохранён · ' + home + ':' + away;
+                clearTimeout(receiptTimer);
+                receiptTimer = setTimeout(() => { receipt.textContent = ''; }, 2600);
 
                 card.classList.add('predicted');
                 box.classList.add('saved');
