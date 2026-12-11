@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block extra_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='date-lens-20261211') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='single-row-match-days-20261210') }}">
 <style>
     /* Fragment URL resolves against this document, which owns the shared rim filter. */
     @media not (prefers-reduced-transparency: reduce) {
@@ -247,42 +247,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const activeDay = track.querySelector('[aria-current="page"]');
     track.scrollLeft += activeDay.getBoundingClientRect().left - track.getBoundingClientRect().left
         - (track.clientWidth - activeDay.offsetWidth) / 2;
-
-    let flight;
-    const lens = document.createElement('span');
-    lens.className = 'match-day-lens';
-    lens.setAttribute('aria-hidden', 'true');
-    function clearLens() {
-        flight?.cancel();
-        flight = null;
-        lens.remove();
-        track.classList.remove('lens-moving');
-    }
-    window.addEventListener('pagehide', clearLens);
-    track.addEventListener('click', function (event) {
-        const link = event.target.closest('a');
-        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
-            event.metaKey || event.shiftKey || event.altKey || !lens.animate ||
-            matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)').matches) return;
-        const origin = (flight ? lens : activeDay.querySelector('time')).getBoundingClientRect();
-        clearLens();
-        if (link === activeDay) return;
-        event.preventDefault();
-        const tile = link.querySelector('time');
-        const target = tile.getBoundingClientRect();
-        const bounds = track.getBoundingClientRect();
-        const start = Math.max(bounds.left - target.width, Math.min(bounds.right, origin.left));
-        tile.append(lens);
-        track.classList.add('lens-moving');
-        const animation = lens.animate([
-            {transform: 'translateX(' + (start - target.left) + 'px)'},
-            {transform: 'translateX(0)'}
-        ], {duration: 220, easing: 'ease-in-out', fill: 'forwards'});
-        flight = animation;
-        animation.onfinish = () => {
-            if (flight === animation) window.location.assign(link.href);
-        };
-    });
 
     track.addEventListener('keydown', function (event) {
         const link = event.target.closest('a');

@@ -196,19 +196,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       assert.equal(await cards.first().getAttribute('data-league'), 'rcup');
       await page.screenshot({path:`test-results/site-journey/match-days-cup-${width}.png`,animations:'disabled'});
       await checkPinnedDays('cup');
-      await track.locator(`a[href*="day=${fixture.cup_dates[0]}"]`).evaluate(link => {
-        link.click();
-        const animation = link.querySelector('.match-day-lens').getAnimations()[0];
-        animation.pause();
-      });
-      const lens = picker.locator('.match-day-lens');
-      for (const ms of [0, 55, 110, 165, 215]) {
-        await lens.evaluate((el, t) => { el.getAnimations()[0].currentTime = t; }, ms);
-        await picker.screenshot({path:`test-results/site-journey/lens-cup-${width}-${ms}.png`});
-      }
-      await lens.evaluate(el => el.getAnimations()[0].play());
-      await page.waitForURL(url => url.searchParams.get('day') === fixture.cup_dates[0]);
-      await ready();
+      await openDay(fixture.cup_dates[0]);
       assert.equal(await cards.first().getAttribute('data-finished'), '1');
       await switchTournament(fixture.tid);
       await openDay(fixture.tomorrow);
