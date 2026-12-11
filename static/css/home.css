@@ -199,6 +199,27 @@ button.day-header-v2:focus-visible, button.month-header-v2:focus-visible {
         color: var(--rcup-plum-dark);
     }
 
+    .match-day-link time { position: relative; }
+    .match-days-track.lens-moving .match-day-link[aria-current] time {
+        background: transparent;
+        box-shadow: none;
+        color: inherit;
+    }
+    .match-day-lens {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        border-radius: inherit;
+        background: linear-gradient(135deg, rgba(255,255,255,.42), rgba(255,255,255,.08) 55%);
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.8), inset 0 -2px 3px rgba(45,76,108,.25);
+        -webkit-backdrop-filter: saturate(1.3);
+        backdrop-filter: url(#nav-refraction) saturate(1.3);
+    }
+    body.tournament-rcup .match-day-lens {
+        background-color: rgba(199,242,26,.22);
+    }
+
     .match-day-link:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
     @media (prefers-reduced-transparency: reduce) {
