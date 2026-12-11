@@ -166,14 +166,16 @@ const AxeBuilder = require('@axe-core/playwright').default;
         assert.ok(!refracted.equals(plain), 'Glass rim visibly refracts the match card underneath');
       };
 
-      const triggerBox = await tournament.boundingBox();
-      await page.mouse.move(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height / 2);
-      await page.mouse.down();
-      await tournament.locator('.tournament-glint').evaluate(el => {
-        const animation = el.getAnimations()[0];
+      await tournament.click({trial:true});
+      await tournament.evaluate(button => button.addEventListener('pointerdown', () => {
+        const animation = button.querySelector('.tournament-glint').getAnimations()[0];
         animation.pause();
         animation.currentTime = 84;
-      });
+      }, {once:true}));
+      await tournament.hover();
+      await page.mouse.down();
+      assert.equal(await tournament.locator('.tournament-glint').evaluate(el =>
+        el.getAnimations()[0]?.playState), 'paused');
       await tournament.screenshot({path:`test-results/site-journey/glint-${width}.png`});
       await page.mouse.up();
       await page.locator('[data-tournament-sheet-close]').click();
