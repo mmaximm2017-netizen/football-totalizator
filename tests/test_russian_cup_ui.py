@@ -10,22 +10,6 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class RecordingCursor:
-    def __init__(self, tournament_row=None, match_rows=None):
-        self.tournament_row = tournament_row
-        self.match_rows = match_rows or []
-        self.executed = []
-
-    def execute(self, query, params=None):
-        self.executed.append((query, params))
-
-    def fetchone(self):
-        return self.tournament_row
-
-    def fetchall(self):
-        return self.match_rows
-
-
 class SequenceCursor:
     def __init__(self, fetchone_results=None, fetchall_results=None):
         self.fetchone_results = list(fetchone_results or [])
@@ -334,16 +318,29 @@ class RussianCupUiTests(unittest.TestCase):
         self.assertNotIn("grid-template-columns: minmax(0, 1fr) auto auto", css)
 
     def test_russian_cup_service_filters_by_tournament_and_league(self):
-        from app.services.russian_cup_admin_service import prepare_russian_cup_admin_data
+        from app.services.admin_view_service import (
+            parse_russian_cup_match_filters,
+            prepare_russian_cup_match_list,
+        )
+        from app.services.russian_cup_admin_service import prepare_russian_cup_admin_page_data
 
-        cursor = RecordingCursor(tournament_row=(5, "Кубок России", 1, "2026-07-01", "2027-05-31"), match_rows=[])
-
-        data = prepare_russian_cup_admin_data(cursor)
-
-        query = "\n".join(q for q, _ in cursor.executed)
-        self.assertIn("WHERE tournament_id = %s", query)
-        self.assertIn("AND league = 'rcup'", query)
-        self.assertEqual(data["russian_cup_matches"], [])
+        cursor = SequenceCursor(fetchone_results=[
+            (612, "Кубок России", 1, "2026-07-01", "2027-05-31"),
+            (0, 0), (0,), (0,), (0,),
+        ])
+        page = prepare_russian_cup_admin_page_data(cursor)
+        tid = page["russian_cup_tournament"]["id"]
+        self.assertEqual(tid, 612)
+        self.assertEqual(cursor.executed[1][1], (tid, "rcup"))
+        result = prepare_russian_cup_match_list(cursor, tid, parse_russian_cup_match_filters({}))
+        self.assertEqual(result["matches"], [])
+        self.assertEqual(result["pending_preview"], [])
+        # Upcoming count, pending count and preview, all-dates fallback, page.
+        queries = cursor.executed[2:]
+        self.assertEqual(len(queries), 5)
+        for sql, params in queries:
+            self.assertIn("m.tournament_id = %s AND m.league = 'rcup'", sql)
+            self.assertEqual(params[sql.split("m.tournament_id = %s")[0].count("%s")], tid)
 
     def test_russian_cup_css_is_connected_once(self):
         app = self.make_app()
