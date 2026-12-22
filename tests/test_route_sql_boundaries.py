@@ -21,7 +21,7 @@ def test_risky_routes_do_not_embed_mutation_sql():
 def test_prediction_deadline_write_lives_in_service():
     text = (ROOT / "app/services/prediction_write_service.py").read_text(encoding="utf-8")
     assert "INSERT INTO predictions" in text
-    assert "CURRENT_TIMESTAMP < m.deadline" in text
+    assert "clock_timestamp() < m.deadline" in text
     assert "ON CONFLICT (user_id, match_id, tournament_id)" in text
 
 

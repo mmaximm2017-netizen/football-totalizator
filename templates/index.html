@@ -1003,6 +1003,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 setTimeout(function () {
                     card.classList.remove('save-success-pulse');
+                    if (card.dataset.deadlineClosed === '1') {
+                        applyDeadlineClosedState(card);
+                        form.dataset.saving = '0';
+                        return;
+                    }
                     button.disabled = false;
                     button.textContent = 'Обновить';
                     controls.forEach(function (control) {

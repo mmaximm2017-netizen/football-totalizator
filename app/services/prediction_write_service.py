@@ -5,17 +5,18 @@ def save_prediction_before_deadline(cur, user_id, match_id, tournament_id, home_
         INSERT INTO predictions
             (user_id, match_id, tournament_id, home_goals, away_goals)
         SELECT %s, %s, %s, %s, %s
-        WHERE (
-            SELECT CURRENT_TIMESTAMP < m.deadline
-            FROM matches m
-            WHERE m.id = %s
-        )
+        FROM (
+            SELECT deadline FROM matches
+            WHERE id = %s AND tournament_id = %s
+            FOR UPDATE
+        ) AS m
+        WHERE clock_timestamp() < m.deadline
         ON CONFLICT (user_id, match_id, tournament_id)
         DO UPDATE SET
             home_goals = EXCLUDED.home_goals,
             away_goals = EXCLUDED.away_goals
         WHERE (
-            SELECT CURRENT_TIMESTAMP < m.deadline
+            SELECT clock_timestamp() < m.deadline
             FROM matches m
             WHERE m.id = %s
         )
@@ -28,6 +29,7 @@ def save_prediction_before_deadline(cur, user_id, match_id, tournament_id, home_
             home_goals,
             away_goals,
             match_id,
+            tournament_id,
             match_id,
         ),
     )

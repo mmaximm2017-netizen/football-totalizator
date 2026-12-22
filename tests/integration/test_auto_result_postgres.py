@@ -415,3 +415,51 @@ def test_v2_database_hard_boundary_rejects_after_scoring_delay(pg, monkeypatch):
     assert sql('SELECT status,home_score,away_score FROM matches') == [('SCHEDULED',None,None)]
     assert sql('SELECT points FROM predictions') == [(0,)]
     assert sql('SELECT count(*) FROM push_delivery_log') == [(0,)]
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_prediction_cutoff_uses_wall_time_inside_transaction(pg, existing):
+    from app.services.prediction_write_service import save_prediction_before_deadline
+
+    conn = db.get_db()
+    try:
+        with conn.cursor() as cur:
+            if not existing:
+                cur.execute("DELETE FROM predictions WHERE match_id=401")
+            cur.execute("UPDATE matches SET deadline = CURRENT_TIMESTAMP + interval '40 milliseconds' WHERE id=401")
+            cur.execute("SELECT pg_sleep(0.06)")
+            assert not save_prediction_before_deadline(cur, 1, 401, 5, 3, 0)
+            cur.execute("SELECT home_goals, away_goals FROM predictions WHERE match_id=401")
+            assert cur.fetchall() == ([(2, 1)] if existing else [])
+    finally:
+        conn.rollback()
+        db.close_db(conn)
+
+
+def test_failed_sync_rolls_back_result_and_points_before_retry(pg, monkeypatch):
+    from app.services import match_service as sync
+    from app.services import scoring_recalculation_service as scoring
+
+    sql("UPDATE tournaments SET name='ЧМ-2026' WHERE id=5", write=True)
+    sql("UPDATE matches SET api_match_id='401', league='wc2026' WHERE id=401", write=True)
+    match_data = {
+        "id": 401, "league": "wc2026", "utcDate": "2026-06-14T16:00:00Z",
+        "home_team": "Home", "away_team": "Away", "status": "FINISHED",
+        "score": {"fullTime": {"home": 2, "away": 1}},
+    }
+    monkeypatch.setattr(sync, "WC2026_API_SYNC_ENABLED", True)
+    monkeypatch.setattr(sync, "fetch_matches", lambda errors: [match_data])
+    recalc = scoring.recalc_match_points
+
+    def fail_after_scoring(*args, **kwargs):
+        assert recalc(*args, **kwargs)["updated"] == 1
+        raise RuntimeError("simulated failure")
+
+    state = "SELECT status, home_score, away_score, points FROM matches m JOIN predictions p ON p.match_id=m.id WHERE m.id=401"
+    with patch.object(scoring, "recalc_match_points", fail_after_scoring):
+        with pytest.raises(sync.SyncScoringError, match="simulated failure"):
+            sync.update_matches()
+    assert sql(state) == [("SCHEDULED", None, None, 0)]
+    sync.update_matches()
+    assert sql(state) == [("FINISHED", 2, 1, 10)]
+    assert sync.update_matches()["scoring"]["matches_recalculated"] == 0

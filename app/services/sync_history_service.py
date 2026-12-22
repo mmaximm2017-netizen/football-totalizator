@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 STALE_SYNC_TIMEOUT_MINUTES = 30
 SYNC_HEALTH_MAX_AGE_HOURS = 6
 HEALTHY_SYNC_STATUSES = ("success", "partial_success")
-PROBLEM_SYNC_STATUSES = ("failed", "lock_error", "abandoned")
+PROBLEM_SYNC_STATUSES = ("failed", "lock_error", "abandoned", "scoring_failed")
 
 
 def _ensure_sync_runs_table(cur):

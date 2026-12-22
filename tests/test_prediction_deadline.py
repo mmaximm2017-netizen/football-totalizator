@@ -118,7 +118,7 @@ class PredictionDeadlineTests(unittest.TestCase):
         ]
         self.assertEqual(len(insert_queries), 1)
         self.assertIn("ON CONFLICT", insert_queries[0])
-        self.assertIn("CURRENT_TIMESTAMP < m.deadline", insert_queries[0])
+        self.assertIn("clock_timestamp() < m.deadline", insert_queries[0])
         self.assertIn("RETURNING 1", insert_queries[0])
         self.assertNotIn("RETURNING id", insert_queries[0])
 
