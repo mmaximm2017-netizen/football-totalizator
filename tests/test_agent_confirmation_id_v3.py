@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app import create_app
-from app.routes import agent_api
+from app.routes import agent_api, agent_confirmations
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_issue_returns_database_confirmation_id():
     cur = MagicMock()
     cur.fetchone.return_value = (17,)
     conn = MagicMock()
-    with patch("app.routes.agent_api.secrets.token_urlsafe", side_effect=["long-token", "shortref"]):
+    with patch("app.routes.agent_confirmations.secrets.token_urlsafe", side_effect=["long-token", "shortref"]):
         response = agent_api._issue_schedule_confirmation(
             cur,
             conn,
@@ -58,7 +58,7 @@ def test_consume_numeric_id_uses_primary_key():
     cur = MagicMock()
     cur.fetchone.return_value = (
         "create_matches",
-        agent_api._confirmation_payload_hash("create_matches", payload),
+        agent_confirmations._confirmation_payload_hash("create_matches", payload),
         True,
         True,
         None,
@@ -95,7 +95,7 @@ def test_confirmation_id_still_enforces_exact_payload(app):
     cur = MagicMock()
     cur.fetchone.return_value = (
         "create_matches",
-        agent_api._confirmation_payload_hash("create_matches", original),
+        agent_confirmations._confirmation_payload_hash("create_matches", original),
         True,
         True,
         None,
@@ -127,5 +127,5 @@ def test_create_batch_hash_is_order_insensitive_but_content_sensitive():
             {"home_team": "C", "away_team": "D", "time": "20:15"},
         ],
     }
-    assert agent_api._confirmation_payload_hash("create_matches", a) == agent_api._confirmation_payload_hash("create_matches", b)
-    assert agent_api._confirmation_payload_hash("create_matches", a) != agent_api._confirmation_payload_hash("create_matches", changed)
+    assert agent_confirmations._confirmation_payload_hash("create_matches", a) == agent_confirmations._confirmation_payload_hash("create_matches", b)
+    assert agent_confirmations._confirmation_payload_hash("create_matches", a) != agent_confirmations._confirmation_payload_hash("create_matches", changed)

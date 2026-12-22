@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app import create_app
-from app.routes import agent_api
+from app.routes import agent_api, agent_confirmations
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def test_openapi_requires_handle_for_all_write_actions(client):
 def test_issue_returns_handle_and_persists_ref():
     cur = MagicMock()
     conn = MagicMock()
-    with patch("app.routes.agent_api.secrets.token_urlsafe", side_effect=["long-token", "shortref"]):
+    with patch("app.routes.agent_confirmations.secrets.token_urlsafe", side_effect=["long-token", "shortref"]):
         d = agent_api._issue_schedule_confirmation(cur, conn, action="create_matches", payload={"league": "rpl", "matches": []})
     assert d["confirmation_handle"] == "cfm_shortref"
     assert d["confirmation_token"] == "long-token"
@@ -42,7 +42,7 @@ def test_consume_handle_uses_ref():
     cur = MagicMock()
     cur.fetchone.return_value = (
         "create_matches",
-        agent_api._confirmation_payload_hash("create_matches", payload),
+        agent_confirmations._confirmation_payload_hash("create_matches", payload),
         True, True, None,
     )
     cur.rowcount = 1
@@ -59,7 +59,7 @@ def test_handle_payload_mismatch_blocked():
     cur = MagicMock()
     cur.fetchone.return_value = (
         "create_matches",
-        agent_api._confirmation_payload_hash(
+        agent_confirmations._confirmation_payload_hash(
             "create_matches",
             {"league": "rpl", "matches": [{"time": "19:00"}]},
         ),
@@ -83,7 +83,7 @@ def test_legacy_token_still_supported():
     cur = MagicMock()
     cur.fetchone.return_value = (
         "create_matches",
-        agent_api._confirmation_payload_hash("create_matches", payload),
+        agent_confirmations._confirmation_payload_hash("create_matches", payload),
         True, True, None,
     )
     cur.rowcount = 1

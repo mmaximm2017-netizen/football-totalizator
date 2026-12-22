@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.services.admin_match_counts import get_admin_match_counts
 from app.utils import format_admin_match_date, parse_datetime
 
 
@@ -222,19 +223,7 @@ def prepare_rpl_admin_data(cur):
 def prepare_rpl_admin_page_data(cur):
     """Load RPL page metadata without loading the full match list."""
     tournament = get_rpl_tournament(cur)
-    matches_count = 0
-    finished_count = 0
-    if tournament:
-        cur.execute(
-            """
-            SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'FINISHED')
-            FROM matches
-            WHERE tournament_id = %s AND league = 'rpl'
-            """,
-            (tournament["id"],),
-        )
-        counters = cur.fetchone() or (0, 0)
-        matches_count, finished_count = counters[0] or 0, counters[1] or 0
+    matches_count, finished_count = get_admin_match_counts(cur, tournament, "rpl")
     return {
         "rpl_tournament": tournament,
         "rpl_matches_count": matches_count,
