@@ -5,7 +5,7 @@ import psycopg2
 import pytest
 
 from app import create_app
-from app.routes import agent_api
+from app.routes import agent_api, agent_confirmations
 from app.services.russian_cup_team_catalog import RUSSIAN_CUP_TEAM_ALIASES, match_russian_cup_team
 
 
@@ -54,7 +54,7 @@ def cup(monkeypatch):
         conn.commit()
         monkeypatch.setattr(agent_api, "get_db", lambda: conn)
         monkeypatch.setattr(agent_api, "close_db", lambda connection, cursor: cursor.close())
-        monkeypatch.setattr(agent_api, "CONFIRMATION_MIN_AGE_SECONDS", 0)
+        monkeypatch.setattr(agent_confirmations, "CONFIRMATION_MIN_AGE_SECONDS", 0)
         monkeypatch.setenv("TOTISH_AGENT_TOKEN", "test-cup")
         client = create_app().test_client()
         client.environ_base["HTTP_AUTHORIZATION"] = "Bearer test-cup"
