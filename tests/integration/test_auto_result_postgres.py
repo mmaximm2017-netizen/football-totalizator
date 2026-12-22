@@ -463,3 +463,34 @@ def test_failed_sync_rolls_back_result_and_points_before_retry(pg, monkeypatch):
     sync.update_matches()
     assert sql(state) == [("FINISHED", 2, 1, 10)]
     assert sync.update_matches()["scoring"]["matches_recalculated"] == 0
+
+
+def test_prediction_rechecks_deadline_after_concurrent_reschedule(pg):
+    from app.services.prediction_write_service import save_prediction_before_deadline
+
+    sql("UPDATE matches SET deadline=clock_timestamp()+interval '1 hour' WHERE id=401", write=True)
+    editor = db.get_db()
+    player = db.get_db()
+    try:
+        with editor.cursor() as cur, player.cursor() as writer, ThreadPoolExecutor(1) as pool:
+            cur.execute("UPDATE matches SET deadline=clock_timestamp()-interval '1 second' WHERE id=401")
+            writer.execute("SET LOCAL lock_timeout='5s'")
+            player_pid = player.get_backend_pid()
+            pending = pool.submit(save_prediction_before_deadline, writer, 1, 401, 5, 3, 0)
+            try:
+                limit = time.monotonic() + 3
+                while time.monotonic() < limit:
+                    cur.execute("SELECT pg_blocking_pids(%s)", (player_pid,))
+                    if editor.get_backend_pid() in cur.fetchone()[0]:
+                        break
+                    time.sleep(0.01)
+                else:
+                    pytest.fail("Prediction did not wait for the pending schedule change")
+            finally:
+                editor.commit()
+            assert pending.result(timeout=5) is False
+            writer.execute("SELECT home_goals, away_goals FROM predictions WHERE match_id=401")
+            assert writer.fetchall() == [(2, 1)]
+    finally:
+        db.close_db(player)
+        db.close_db(editor)
