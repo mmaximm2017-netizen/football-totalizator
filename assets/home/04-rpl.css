@@ -289,10 +289,6 @@
         box-shadow: inset 0 -1px 0 rgba(255,255,255,0.10);
     }
 
-    body.tournament-rpl .match-card-v2 .match-meta-v2 {
-        display: contents;
-    }
-
     body.tournament-rpl .match-card-v2 .league-row {
         grid-column: 2;
         grid-row: 1;
@@ -314,8 +310,7 @@
             drop-shadow(0 0 10px rgba(255,215,120,0.24));
     }
 
-    body.tournament-rpl .match-card-v2 .league-label,
-    body.tournament-rpl .match-card-v2 .match-meta-v2 > .time-label:not(.start-time-label) {
+    body.tournament-rpl .match-card-v2 .league-label {
         position: absolute;
         width: 1px;
         height: 1px;

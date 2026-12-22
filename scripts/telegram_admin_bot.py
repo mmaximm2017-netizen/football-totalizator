@@ -264,10 +264,6 @@ def main_keyboard():
     return _keyboard(rows)
 
 
-def _menu_button():
-    return [{"text": "⬅️ Меню", "callback_data": "adm:main"}]
-
-
 def _safe_text(text):
     return text
 

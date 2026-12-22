@@ -617,10 +617,6 @@ body.tournament-wc2026 .match-card-v2 .match-topline::before {
     content: none;
 }
 
-body.tournament-wc2026 .match-card-v2 .match-meta-v2 {
-    display: contents;
-}
-
 body.tournament-wc2026 .match-card-v2 .league-row {
     grid-column: 2;
     grid-row: 1;
@@ -633,10 +629,6 @@ body.tournament-wc2026 .match-card-v2 .league-row {
     overflow: visible;
     align-self: center;
     filter: contrast(1.06) saturate(1.04);
-}
-
-body.tournament-wc2026 .match-card-v2 .match-info-pill {
-    display: contents;
 }
 
 body.tournament-wc2026 .match-card-v2 .league-label {
