@@ -670,10 +670,13 @@ def _reconcile_matches(actions: _TournamentActions):
         tournament, error = actions.lookup(cur)
         if error:
             return error
-        result, error = _reconcile_candidate_batch(cur, tournament["id"], actions.league, payload.get("matches"), actions.normalize)
+        result, error = _reconcile_candidate_batch(
+            cur, tournament["id"], actions.league, payload.get("matches"), actions.normalize,
+        )
         if error:
             return error
-        _audit(actions.reconcile_action, details={k: result[k] for k in ("candidate_count","missing_count","existing_count","invalid_count")})
+        counts = ("candidate_count", "missing_count", "existing_count", "invalid_count")
+        _audit(actions.reconcile_action, details={key: result[key] for key in counts})
         return _response(result)
     finally:
         close_db(conn, cur)
