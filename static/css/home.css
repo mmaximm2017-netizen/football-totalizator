@@ -4643,7 +4643,7 @@ body.tournament-wc2026 .match-card-v2 .deadline-cue {
         text-align: center;
         height: 152px;
     }
-    
+
     :is(body.tournament-wc2026, body.tournament-rcup) .team-logo-v2 {
         width: 94px !important;
         height: 94px !important;
@@ -5320,7 +5320,7 @@ body.tournament-wc2026 .match-card-v2 .deadline-cue {
         border-radius: 18px;
         margin-top: 10px;
     }
-    
+
 
     body.tournament-wc2026 .match-card-v2.save-success-pulse {
         animation: savePulseSoft var(--wc26-motion-slow, 240ms) var(--wc26-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
@@ -7402,7 +7402,6 @@ body.tournament-wc2026 .match-card-v2 .deadline-cue {
         -webkit-mask-image: none;
         mask-image: none;
     }
-
 
 /* =========================================================
    PERFORMANCE: RPL SCROLL HARDENING

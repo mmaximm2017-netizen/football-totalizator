@@ -16,7 +16,7 @@ class BetsSheetUiTests(unittest.TestCase):
 
     def test_mobile_sheet_accounts_for_bottom_nav_safe_area_and_last_row(self):
         css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         self.assertIn("@media (max-width: 640px)", css)
         self.assertIn("box-sizing: border-box", css)
         self.assertIn("--bets-sheet-bottom-clearance", css)
@@ -37,7 +37,7 @@ class BetsSheetUiTests(unittest.TestCase):
         )
 
     def test_android_webview_neutralizes_page_transition_fixed_containing_block(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
 
         self.assertNotIn("const isAndroidWebView =", template)
         self.assertNotIn("/Android/i.test(userAgent)", template)
@@ -78,7 +78,7 @@ class BetsSheetUiTests(unittest.TestCase):
         )
 
     def test_compact_match_uses_separate_team_nodes_and_long_dash(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         self.assertIn("buildTeamIcon", template)
         self.assertIn("bets-compact-team-icon", template)
         self.assertIn("bets-compact-team-name", template)
@@ -88,7 +88,7 @@ class BetsSheetUiTests(unittest.TestCase):
         self.assertNotIn("homeName.textContent + 'Vs'", template)
 
     def test_long_name_modifier_is_added_after_base_match_class(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         base_class = "matchLine.className = 'bets-compact-match predictions-sheet__teams';"
         long_class = "matchLine.classList.add('has-long-team-name');"
         self.assertLess(template.index(base_class), template.index(long_class))
@@ -127,7 +127,7 @@ class BetsSheetUiTests(unittest.TestCase):
     def test_team_geometry_preserves_tournament_colors_and_player_rows(self):
         css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")
         cup_css = (ROOT / "static" / "css" / "tournaments" / "russian-cup.css").read_text(encoding="utf-8")
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         self.assertIn("body.tournament-rpl .bets-compact-team-name { color: #fff; }", css)
         self.assertIn("body.tournament-rpl .bets-compact-match", css)
         self.assertIn("body.tournament-rcup .bets-compact-team-name", cup_css)
@@ -138,7 +138,7 @@ class BetsSheetUiTests(unittest.TestCase):
         self.assertNotIn("style.height", template)
 
     def test_finished_rows_sort_by_numeric_points_with_stable_nulls_last(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         self.assertIn("function parseCompactPoints(row)", template)
         self.assertIn("if (raw === null || raw.trim() === '') return null;", template)
         self.assertIn("if (isFinished) {\n            rowEntries.sort", template)
@@ -151,7 +151,7 @@ class BetsSheetUiTests(unittest.TestCase):
         self.assertNotIn("leader-blue", template)
 
     def test_points_use_semantic_categories_and_shared_large_geometry(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")
         match_template = (ROOT / "templates" / "match_predictions.html").read_text(encoding="utf-8")
         for category in (
@@ -201,7 +201,7 @@ class BetsSheetUiTests(unittest.TestCase):
         self.assertIn("color: #ffffff", outcome_css)
 
     def test_unfinished_rows_keep_no_points_layout_and_order(self):
-        template = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        template = (ROOT / "static" / "js" / "home.js").read_text(encoding="utf-8")
         css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")
         self.assertIn("if (!isFinished) {\n                item.classList.add('no-points');", template)
         self.assertIn("if (isFinished) {\n                pointsNode = document.createElement('div');", template)
