@@ -318,6 +318,8 @@ class RussianCupUiTests(unittest.TestCase):
         self.assertNotIn("grid-template-columns: minmax(0, 1fr) auto auto", css)
 
     def test_russian_cup_service_filters_by_tournament_and_league(self):
+        from werkzeug.datastructures import MultiDict
+
         from app.services.admin_view_service import (
             parse_russian_cup_match_filters,
             prepare_russian_cup_match_list,
@@ -332,7 +334,7 @@ class RussianCupUiTests(unittest.TestCase):
         tid = page["russian_cup_tournament"]["id"]
         self.assertEqual(tid, 612)
         self.assertEqual(cursor.executed[1][1], (tid, "rcup"))
-        result = prepare_russian_cup_match_list(cursor, tid, parse_russian_cup_match_filters({}))
+        result = prepare_russian_cup_match_list(cursor, tid, parse_russian_cup_match_filters(MultiDict()))
         self.assertEqual(result["matches"], [])
         self.assertEqual(result["pending_preview"], [])
         # Upcoming count, pending count and preview, all-dates fallback, page.
