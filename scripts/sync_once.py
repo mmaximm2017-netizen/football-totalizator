@@ -22,7 +22,7 @@ def _worker_status(result):
     status = result.get("status")
     if status == "completed":
         return "partial_success" if _errors_count(result) else "success"
-    if status == "error":
+    if status in ("error", "scoring_failed"):
         return "failed"
     return status or "failed"
 

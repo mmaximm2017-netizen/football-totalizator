@@ -282,10 +282,12 @@ class MatchServiceScoreExtractionTests(unittest.TestCase):
         with (
             patch.object(service, "fetch_matches", return_value=[match]),
             patch.object(service, "get_db", return_value=Conn()),
+            patch.object(service, "_recalculate_points_after_sync", return_value={}) as score,
             patch.object(service, "close_db"),
         ):
             summary = service.update_matches()
 
+        score.assert_called_once()
         self.assertEqual(inserted["params"][5:8], ("FINISHED", 0, 0))
         self.assertEqual(summary["changed_finished_match_ids"], [42])
 

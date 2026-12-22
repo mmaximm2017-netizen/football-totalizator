@@ -158,6 +158,10 @@ def should_update():
     finally: close_db(conn, cur)
     return True
 
+class SyncScoringError(RuntimeError):
+    """The entire match batch was rolled back during scoring."""
+
+
 def update_matches():
     summary = _empty_sync_summary()
 
@@ -454,6 +458,10 @@ def update_matches():
                     cur.execute("""UPDATE matches SET home_team=%s, away_team=%s, status=%s, kickoff_time=%s, deadline=%s, league=%s, tournament_id=%s, playoff_stage_auto=%s, match_category=%s WHERE api_match_id=%s AND tournament_id=%s""",
                         (home_team, away_team, status, kickoff_utc, deadline_utc, league, tournament_id, playoff_stage_auto, match_category, str(api_id), tournament_id))
                 summary["matches_updated"] += 1
+        try:
+            summary["scoring"] = _recalculate_points_after_sync(summary, conn, cur)
+        except Exception as exc:
+            raise SyncScoringError(str(exc)) from exc
         conn.commit()
         return summary
     except Exception:
@@ -513,38 +521,8 @@ def _sync_history_status(summary):
     return "success"
 
 
-def _recalculate_points_after_sync(sync_summary):
-    if not isinstance(sync_summary, dict):
-        logger.warning("sync summary is unavailable; using broad scoring fallback")
-        from app.services.scoring_recalculation_service import recalc_all_points
-        scoring_summary = recalc_all_points()
-        return {
-            "scoring_mode": "broad_fallback",
-            "matches_recalculated": scoring_summary.get("matches", 0),
-            "predictions_recalculated": scoring_summary.get("updated", 0),
-        }
-
-    if "changed_finished_match_ids" not in sync_summary:
-        logger.warning("sync summary has no changed_finished_match_ids; using broad scoring fallback")
-        from app.services.scoring_recalculation_service import recalc_all_points
-        scoring_summary = recalc_all_points()
-        return {
-            "scoring_mode": "broad_fallback",
-            "matches_recalculated": scoring_summary.get("matches", 0),
-            "predictions_recalculated": scoring_summary.get("updated", 0),
-        }
-
-    changed_match_ids = sync_summary.get("changed_finished_match_ids")
-    if not isinstance(changed_match_ids, list):
-        logger.warning("sync summary changed_finished_match_ids is invalid; using broad scoring fallback")
-        from app.services.scoring_recalculation_service import recalc_all_points
-        scoring_summary = recalc_all_points()
-        return {
-            "scoring_mode": "broad_fallback",
-            "matches_recalculated": scoring_summary.get("matches", 0),
-            "predictions_recalculated": scoring_summary.get("updated", 0),
-        }
-
+def _recalculate_points_after_sync(sync_summary, conn, cur):
+    changed_match_ids = sync_summary["changed_finished_match_ids"]
     if not changed_match_ids:
         return {
             "scoring_mode": "skipped_no_finished_changes",
@@ -554,13 +532,9 @@ def _recalculate_points_after_sync(sync_summary):
 
     from app.services.scoring_recalculation_service import recalc_match_points
     total_updated = 0
-    unique_match_ids = []
-    for match_id in changed_match_ids:
-        if match_id not in unique_match_ids:
-            unique_match_ids.append(match_id)
-
+    unique_match_ids = sorted(set(changed_match_ids))
     for match_id in unique_match_ids:
-        result = recalc_match_points(match_id)
+        result = recalc_match_points(match_id, conn=conn, cur=cur)
         total_updated += result.get("updated", 0)
 
     return {
@@ -613,14 +587,10 @@ def run_sync_with_lock(strict_lock=False):
 
         logger.info("Sync lock acquired key=%s", SYNC_LOCK_KEY)
 
-        sync_summary = update_matches()
-        summary["sync"] = sync_summary
-
         try:
-            summary["scoring"] = _recalculate_points_after_sync(sync_summary)
-            logger.info("sync scoring summary: %s", summary["scoring"])
-        except Exception as scoring_error:
-            msg = f"Scoring recalculation failed after match sync: {scoring_error}"
+            sync_summary = update_matches()
+        except SyncScoringError as scoring_error:
+            msg = f"Match sync rolled back during scoring: {scoring_error}"
             logger.exception(msg)
             summary["errors"].append(msg)
             summary["scoring"] = {
@@ -634,6 +604,12 @@ def run_sync_with_lock(strict_lock=False):
             finish_sync_run(sync_run_id, "scoring_failed", summary)
             return summary
 
+        summary["scoring"] = sync_summary.pop("scoring", {
+            "scoring_mode": "skipped_no_finished_changes",
+            "matches_recalculated": 0,
+            "predictions_recalculated": 0,
+        })
+        summary["sync"] = sync_summary
         summary["status"] = "completed"
         logger.info("sync end: %s", summary)
         finish_sync_run(sync_run_id, _sync_history_status(summary), summary)

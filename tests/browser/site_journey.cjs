@@ -232,6 +232,18 @@ const AxeBuilder = require('@axe-core/playwright').default;
         await stepper.locator('[data-step="-1"]').click();
         assert.equal(await input.inputValue(), String(goals));
       }
+      // Hold the success callback until the real deadline timer closes the card.
+      await page.evaluate(() => {
+        const original = window.setTimeout;
+        window.setTimeout = function (callback, delay, ...args) {
+          if (delay === 800 && document.querySelector('.save-success-pulse')) {
+            window.finishSave = callback;
+            window.setTimeout = original;
+            return 0;
+          }
+          return original.call(window, callback, delay, ...args);
+        };
+      });
       const saved=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/');
       await page.locator(`button[type=submit][form=predict-form-${fixture.mid}]`).click();
       const responseSaved = await saved;
@@ -244,6 +256,13 @@ const AxeBuilder = require('@axe-core/playwright').default;
       assert.ok((await receipt.boundingBox()).y + (await receipt.boundingBox()).height <= (await nav.boundingBox()).y);
       await page.screenshot({path:`test-results/site-journey/receipt-${width}.png`});
       await page.screenshot({path:`test-results/site-journey/saved-${width}.png`,fullPage:true,animations:'disabled'});
+      await card.locator('[data-deadline]').first().evaluate(timer => {
+        timer.dataset.deadline = new Date(0).toISOString();
+      });
+      await page.waitForFunction(() => document.querySelector('.save-success-pulse')?.dataset.deadlineClosed === '1');
+      await page.evaluate(() => window.finishSave());
+      assert.equal(await card.locator('.save-btn-v2').isDisabled(), true);
+      assert.equal(await card.locator('.stepper-btn:enabled, .score-input-v2:enabled').count(), 0);
       execFileSync('python', ['tests/browser/journey_fixture.py','finish']);
       await page.goto(`http://localhost:8766/match/${fixture.mid}/predictions`);
       await ready();

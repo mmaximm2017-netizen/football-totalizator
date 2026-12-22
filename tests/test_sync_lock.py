@@ -143,7 +143,7 @@ class TestRunSyncWithLock(unittest.TestCase):
         self.patches["update_matches"].return_value = {
             "matches_inserted": 2, "matches_updated": 3,
         }
-        self.patches["_recalculate_points_after_sync"].return_value = {
+        self.patches["update_matches"].return_value["scoring"] = {
             "scoring_mode": "changed_matches",
             "matches_recalculated": 1,
             "predictions_recalculated": 5,
@@ -166,7 +166,7 @@ class TestRunSyncWithLock(unittest.TestCase):
             self.assertTrue(result["lock_acquired"])
             self.assertIsNone(result["lock_error"])
             self.patches["update_matches"].assert_called_once()
-            self.patches["_recalculate_points_after_sync"].assert_called_once()
+            self.assertEqual(result["scoring"]["predictions_recalculated"], 5)
             self.patches["release_sync_lock"].assert_called_once()
         finally:
             acquire_patcher.stop()

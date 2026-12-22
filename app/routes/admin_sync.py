@@ -127,24 +127,11 @@ def handle_manual_sync_update():
                     "success",
                 )
         elif status == "scoring_failed":
-            sync_summary = (sync_result.get("sync") or {})
-            inserted = sync_summary.get("matches_inserted", 0)
-            updated = sync_summary.get("matches_updated", 0)
-
-            ajax_resp = _ajaxy({
-                "ok": True,
-                "warning": "scoring_failed",
-                "inserted": inserted,
-                "updated": updated,
-            })
+            msg = "Пересчёт очков не удался. Изменения матчей отменены. Повторите синхронизацию."
+            ajax_resp = _ajaxy({"ok": False, "message": msg, "error": status}, 500)
             if ajax_resp:
                 return ajax_resp
-
-            flash(
-                "Матчи обновлены (+{ins} +{upd}), но пересчёт очков не удался. "
-                "Запустите пересчёт вручную.".format(ins=inserted, upd=updated),
-                "warning",
-            )
+            flash(msg, "error")
         elif status in ("skipped_already_running", "lock_error"):
             msg = "Синхронизация уже выполняется. Повторите позже."
 
