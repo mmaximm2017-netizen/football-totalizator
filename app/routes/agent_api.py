@@ -4,6 +4,8 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from functools import wraps
 from flask import Blueprint, jsonify, request
@@ -593,9 +595,38 @@ def create_matches():
         close_db(conn, cur)
 
 
-@agent_api_bp.post("/matches/<int:match_id>/result/preview")
-@agent_required
-def preview_rpl_match_result(match_id):
+@dataclass(frozen=True)
+class _TournamentActions:
+    league: str
+    lookup: Callable
+    normalize: Callable
+    result_action: str
+    schedule_action: str
+    schedule_preview: str
+    reconcile_action: str
+
+
+_RPL = _TournamentActions(
+    league="rpl",
+    lookup=_rpl_or_error,
+    normalize=_normalize_batch_item,
+    result_action="set_match_result",
+    schedule_action="update_rpl_match_schedule",
+    schedule_preview="preview_rpl_match_schedule_update",
+    reconcile_action="reconcile_rpl_matches",
+)
+_CUP = _TournamentActions(
+    league="rcup",
+    lookup=_rcup_or_error,
+    normalize=_normalize_rcup_batch_item,
+    result_action="set_russian_cup_match_result",
+    schedule_action="update_russian_cup_match_schedule",
+    schedule_preview="preview_russian_cup_match_schedule_update",
+    reconcile_action="reconcile_russian_cup_matches",
+)
+
+
+def _preview_match_result(actions: _TournamentActions, match_id):
     payload, error = _require_json_object()
     if error:
         return error
@@ -607,26 +638,145 @@ def preview_rpl_match_result(match_id):
     conn = get_db()
     cur = conn.cursor()
     try:
-        tournament, error = _rpl_or_error(cur)
+        tournament, error = actions.lookup(cur)
         if error:
             return error
         preview, error = _preview_result_change(
-            cur, tournament_id=tournament["id"], league="rpl",
+            cur, tournament_id=tournament["id"], league=actions.league,
             match_id=match_id, home_score=home_score, away_score=away_score,
         )
         if error:
             return error
         if preview["changed"]:
             preview.update(_issue_schedule_confirmation(
-                cur, conn, action="set_match_result",
+                cur, conn, action=actions.result_action,
                 payload=_result_confirmation_payload(
-                    league="rpl", match_id=match_id,
+                    league=actions.league, match_id=match_id,
                     home_score=home_score, away_score=away_score,
                 ),
             ))
         return _response(preview)
     finally:
         close_db(conn, cur)
+
+
+def _reconcile_matches(actions: _TournamentActions):
+    payload, error = _require_json_object()
+    if error:
+        return error
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        tournament, error = actions.lookup(cur)
+        if error:
+            return error
+        result, error = _reconcile_candidate_batch(cur, tournament["id"], actions.league, payload.get("matches"), actions.normalize)
+        if error:
+            return error
+        _audit(actions.reconcile_action, details={k: result[k] for k in ("candidate_count","missing_count","existing_count","invalid_count")})
+        return _response(result)
+    finally:
+        close_db(conn, cur)
+
+
+def _preview_schedule(actions: _TournamentActions, match_id):
+    payload, error = _require_json_object()
+    if error:
+        return error
+    date_value = str(payload.get("date") or "").strip()
+    time_value = str(payload.get("time") or "").strip()
+
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        tournament, error = actions.lookup(cur)
+        if error:
+            return error
+        preview, error = _schedule_update_preview(
+            cur,
+            tournament_id=tournament["id"],
+            league=actions.league,
+            match_id=match_id,
+            date_value=date_value,
+            time_value=time_value,
+        )
+        if error:
+            return error
+        if preview["changed"]:
+            preview.update(_issue_schedule_confirmation(
+                cur,
+                conn,
+                action=actions.schedule_action,
+                payload=_schedule_confirmation_payload(
+                    league=actions.league,
+                    match_id=match_id,
+                    date_value=date_value,
+                    time_value=time_value,
+                ),
+            ))
+        else:
+            preview["confirmation_required"] = False
+        _audit(
+            actions.schedule_preview,
+            details={"match_id": match_id, "changed": preview["changed"]},
+        )
+        return _response(preview)
+    finally:
+        close_db(conn, cur)
+
+
+def _update_schedule(actions: _TournamentActions, match_id):
+    payload, error = _require_json_object()
+    if error:
+        return error
+    date_value = str(payload.get("date") or "").strip()
+    time_value = str(payload.get("time") or "").strip()
+
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        tournament, error = actions.lookup(cur)
+        if error:
+            return error
+        confirmation_error = _consume_schedule_confirmation(
+            cur,
+            confirmation_id=payload.get("confirmation_id"),
+            handle=payload.get("confirmation_handle"),
+            token=payload.get("confirmation_token"),
+            action=actions.schedule_action,
+            payload=_schedule_confirmation_payload(
+                league=actions.league,
+                match_id=match_id,
+                date_value=date_value,
+                time_value=time_value,
+            ),
+        )
+        if confirmation_error:
+            conn.rollback()
+            return confirmation_error
+        return _apply_schedule_update(
+            cur,
+            conn,
+            tournament_id=tournament["id"],
+            league=actions.league,
+            match_id=match_id,
+            date_value=date_value,
+            time_value=time_value,
+            audit_action=actions.schedule_action,
+        )
+    except Exception:
+        conn.rollback()
+        logger.exception("Agent API %s failed match_id=%s", actions.schedule_action, match_id)
+        _audit(actions.schedule_action, status="error", details={"match_id": match_id})
+        return _response({"ok": False, "error": "internal_error"}, 500)
+    finally:
+        close_db(conn, cur)
+
+
+@agent_api_bp.post("/matches/<int:match_id>/result/preview")
+@agent_required
+def preview_rpl_match_result(match_id):
+    return _preview_match_result(_RPL, match_id)
 
 
 @agent_api_bp.post("/matches/<int:match_id>/result")
@@ -1017,37 +1167,7 @@ def create_russian_cup_matches():
 @agent_api_bp.post("/russian-cup/matches/<int:match_id>/result/preview")
 @agent_required
 def preview_russian_cup_match_result(match_id):
-    payload, error = _require_json_object()
-    if error:
-        return error
-    try:
-        home_score = int(payload.get("home_score"))
-        away_score = int(payload.get("away_score"))
-    except (TypeError, ValueError):
-        return _response({"ok": False, "error": "invalid_score"}, 422)
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rcup_or_error(cur)
-        if error:
-            return error
-        preview, error = _preview_result_change(
-            cur, tournament_id=tournament["id"], league="rcup",
-            match_id=match_id, home_score=home_score, away_score=away_score,
-        )
-        if error:
-            return error
-        if preview["changed"]:
-            preview.update(_issue_schedule_confirmation(
-                cur, conn, action="set_russian_cup_match_result",
-                payload=_result_confirmation_payload(
-                    league="rcup", match_id=match_id,
-                    home_score=home_score, away_score=away_score,
-                ),
-            ))
-        return _response(preview)
-    finally:
-        close_db(conn, cur)
+    return _preview_match_result(_CUP, match_id)
 
 
 @agent_api_bp.post("/russian-cup/matches/<int:match_id>/result")
@@ -1131,238 +1251,36 @@ def set_russian_cup_match_result(match_id):
 @agent_api_bp.post("/matches/reconcile")
 @agent_required
 def reconcile_rpl_matches():
-    payload, error = _require_json_object()
-    if error:
-        return error
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rpl_or_error(cur)
-        if error:
-            return error
-        result, error = _reconcile_candidate_batch(cur, tournament["id"], "rpl", payload.get("matches"), _normalize_batch_item)
-        if error:
-            return error
-        _audit("reconcile_rpl_matches", details={k: result[k] for k in ("candidate_count","missing_count","existing_count","invalid_count")})
-        return _response(result)
-    finally:
-        close_db(conn, cur)
+    return _reconcile_matches(_RPL)
 
 
 @agent_api_bp.post("/russian-cup/matches/reconcile")
 @agent_required
 def reconcile_russian_cup_matches():
-    payload, error = _require_json_object()
-    if error:
-        return error
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rcup_or_error(cur)
-        if error:
-            return error
-        result, error = _reconcile_candidate_batch(cur, tournament["id"], "rcup", payload.get("matches"), _normalize_rcup_batch_item)
-        if error:
-            return error
-        _audit("reconcile_russian_cup_matches", details={k: result[k] for k in ("candidate_count","missing_count","existing_count","invalid_count")})
-        return _response(result)
-    finally:
-        close_db(conn, cur)
+    return _reconcile_matches(_CUP)
 
 @agent_api_bp.post("/matches/<int:match_id>/schedule/preview")
 @agent_required
 def preview_rpl_match_schedule_update(match_id):
-    payload, error = _require_json_object()
-    if error:
-        return error
-    date_value = str(payload.get("date") or "").strip()
-    time_value = str(payload.get("time") or "").strip()
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rpl_or_error(cur)
-        if error:
-            return error
-        preview, error = _schedule_update_preview(
-            cur,
-            tournament_id=tournament["id"],
-            league="rpl",
-            match_id=match_id,
-            date_value=date_value,
-            time_value=time_value,
-        )
-        if error:
-            return error
-        if preview["changed"]:
-            preview.update(_issue_schedule_confirmation(
-                cur,
-                conn,
-                action="update_rpl_match_schedule",
-                payload=_schedule_confirmation_payload(
-                    league="rpl",
-                    match_id=match_id,
-                    date_value=date_value,
-                    time_value=time_value,
-                ),
-            ))
-        else:
-            preview["confirmation_required"] = False
-        _audit(
-            "preview_rpl_match_schedule_update",
-            details={"match_id": match_id, "changed": preview["changed"]},
-        )
-        return _response(preview)
-    finally:
-        close_db(conn, cur)
+    return _preview_schedule(_RPL, match_id)
 
 
 @agent_api_bp.post("/matches/<int:match_id>/schedule")
 @agent_required
 def update_rpl_match_schedule(match_id):
-    payload, error = _require_json_object()
-    if error:
-        return error
-    date_value = str(payload.get("date") or "").strip()
-    time_value = str(payload.get("time") or "").strip()
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rpl_or_error(cur)
-        if error:
-            return error
-        confirmation_error = _consume_schedule_confirmation(
-            cur,
-            confirmation_id=payload.get("confirmation_id"),
-            handle=payload.get("confirmation_handle"),
-            token=payload.get("confirmation_token"),
-            action="update_rpl_match_schedule",
-            payload=_schedule_confirmation_payload(
-                league="rpl",
-                match_id=match_id,
-                date_value=date_value,
-                time_value=time_value,
-            ),
-        )
-        if confirmation_error:
-            conn.rollback()
-            return confirmation_error
-        return _apply_schedule_update(
-            cur,
-            conn,
-            tournament_id=tournament["id"],
-            league="rpl",
-            match_id=match_id,
-            date_value=date_value,
-            time_value=time_value,
-            audit_action="update_rpl_match_schedule",
-        )
-    except Exception:
-        conn.rollback()
-        logger.exception("Agent API update_rpl_match_schedule failed match_id=%s", match_id)
-        _audit("update_rpl_match_schedule", status="error", details={"match_id": match_id})
-        return _response({"ok": False, "error": "internal_error"}, 500)
-    finally:
-        close_db(conn, cur)
+    return _update_schedule(_RPL, match_id)
 
 
 @agent_api_bp.post("/russian-cup/matches/<int:match_id>/schedule/preview")
 @agent_required
 def preview_russian_cup_match_schedule_update(match_id):
-    payload, error = _require_json_object()
-    if error:
-        return error
-    date_value = str(payload.get("date") or "").strip()
-    time_value = str(payload.get("time") or "").strip()
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rcup_or_error(cur)
-        if error:
-            return error
-        preview, error = _schedule_update_preview(
-            cur,
-            tournament_id=tournament["id"],
-            league="rcup",
-            match_id=match_id,
-            date_value=date_value,
-            time_value=time_value,
-        )
-        if error:
-            return error
-        if preview["changed"]:
-            preview.update(_issue_schedule_confirmation(
-                cur,
-                conn,
-                action="update_russian_cup_match_schedule",
-                payload=_schedule_confirmation_payload(
-                    league="rcup",
-                    match_id=match_id,
-                    date_value=date_value,
-                    time_value=time_value,
-                ),
-            ))
-        else:
-            preview["confirmation_required"] = False
-        _audit(
-            "preview_russian_cup_match_schedule_update",
-            details={"match_id": match_id, "changed": preview["changed"]},
-        )
-        return _response(preview)
-    finally:
-        close_db(conn, cur)
+    return _preview_schedule(_CUP, match_id)
 
 
 @agent_api_bp.post("/russian-cup/matches/<int:match_id>/schedule")
 @agent_required
 def update_russian_cup_match_schedule(match_id):
-    payload, error = _require_json_object()
-    if error:
-        return error
-    date_value = str(payload.get("date") or "").strip()
-    time_value = str(payload.get("time") or "").strip()
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        tournament, error = _rcup_or_error(cur)
-        if error:
-            return error
-        confirmation_error = _consume_schedule_confirmation(
-            cur,
-            confirmation_id=payload.get("confirmation_id"),
-            handle=payload.get("confirmation_handle"),
-            token=payload.get("confirmation_token"),
-            action="update_russian_cup_match_schedule",
-            payload=_schedule_confirmation_payload(
-                league="rcup",
-                match_id=match_id,
-                date_value=date_value,
-                time_value=time_value,
-            ),
-        )
-        if confirmation_error:
-            conn.rollback()
-            return confirmation_error
-        return _apply_schedule_update(
-            cur,
-            conn,
-            tournament_id=tournament["id"],
-            league="rcup",
-            match_id=match_id,
-            date_value=date_value,
-            time_value=time_value,
-            audit_action="update_russian_cup_match_schedule",
-        )
-    except Exception:
-        conn.rollback()
-        logger.exception("Agent API update_russian_cup_match_schedule failed match_id=%s", match_id)
-        _audit("update_russian_cup_match_schedule", status="error", details={"match_id": match_id})
-        return _response({"ok": False, "error": "internal_error"}, 500)
-    finally:
-        close_db(conn, cur)
+    return _update_schedule(_CUP, match_id)
 
 @agent_api_bp.get("/admin-attention")
 @agent_required

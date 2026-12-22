@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 from app.db import RUSSIAN_CUP_TOURNAMENT_NAME
+from app.services.admin_match_counts import get_admin_match_counts
 from app.utils import format_admin_match_date, parse_datetime
 
 
@@ -161,19 +162,7 @@ def prepare_russian_cup_admin_data(cur):
 def prepare_russian_cup_admin_page_data(cur):
     """Load Russian Cup metadata and counters without loading matches."""
     tournament = get_russian_cup_tournament(cur)
-    matches_count = 0
-    finished_count = 0
-    if tournament:
-        cur.execute(
-            """
-            SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'FINISHED')
-            FROM matches
-            WHERE tournament_id = %s AND league = 'rcup'
-            """,
-            (tournament["id"],),
-        )
-        counters = cur.fetchone() or (0, 0)
-        matches_count, finished_count = counters[0] or 0, counters[1] or 0
+    matches_count, finished_count = get_admin_match_counts(cur, tournament, "rcup")
     return {
         "russian_cup_tournament": tournament,
         "russian_cup_matches_count": matches_count,

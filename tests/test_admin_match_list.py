@@ -177,11 +177,15 @@ class AdminMatchListTests(unittest.TestCase):
         rpl_data = prepare_rpl_admin_page_data(rpl_cursor)
         self.assertEqual(rpl_data["rpl_tournament"]["id"], 2)
         self.assertEqual(len(rpl_cursor.executed), 2)
+        self.assertEqual(rpl_cursor.executed[1][1], (2, "rpl"))
 
         cup_cursor = SequenceCursor([(3, "Кубок России", 1, "2026-07-29", "2027-06-06"), (4, 1)])
         cup_data = prepare_russian_cup_admin_page_data(cup_cursor)
         self.assertEqual(cup_data["russian_cup_tournament"]["id"], 3)
         self.assertEqual(len(cup_cursor.executed), 2)
+        self.assertEqual(cup_cursor.executed[1][1], (3, "rcup"))
+        self.assertEqual(cup_data["russian_cup_matches_count"], 4)
+        self.assertEqual(cup_data["russian_cup_finished_count"], 1)
         self.assertNotIn("SELECT id,", cup_cursor.executed[1][0])
 
     def test_admin_match_templates_do_not_use_grouping_accordions(self):
