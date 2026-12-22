@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 import pytest
 from app import create_app
-from app.routes import agent_api
+from app.routes import agent_api, agent_confirmations
 
 @pytest.fixture
 def client(monkeypatch):
@@ -19,8 +19,8 @@ def test_openapi_result_hard_confirmation(client):
     assert "confirmation_token" in str(p["/russian-cup/matches/{match_id}/result"]["post"])
 
 def test_hash_binds_exact_score():
-    a=agent_api._confirmation_payload_hash("set_match_result",agent_api._result_confirmation_payload(league="rpl",match_id=428,home_score=1,away_score=0))
-    b=agent_api._confirmation_payload_hash("set_match_result",agent_api._result_confirmation_payload(league="rpl",match_id=428,home_score=2,away_score=0))
+    a=agent_confirmations._confirmation_payload_hash("set_match_result",agent_api._result_confirmation_payload(league="rpl",match_id=428,home_score=1,away_score=0))
+    b=agent_confirmations._confirmation_payload_hash("set_match_result",agent_api._result_confirmation_payload(league="rpl",match_id=428,home_score=2,away_score=0))
     assert a!=b
 
 def test_rpl_result_without_token_blocked(client):

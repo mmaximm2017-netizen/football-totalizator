@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app import create_app
-from app.routes import agent_api
+from app.routes import agent_api, agent_confirmations
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def test_missing_confirmation_token_is_rejected():
 def test_not_yet_valid_confirmation_is_rejected():
     cur = MagicMock()
     payload = {"x": 1}
-    payload_hash = agent_api._confirmation_payload_hash("a", payload)
+    payload_hash = agent_confirmations._confirmation_payload_hash("a", payload)
     cur.fetchone.return_value = ("a", payload_hash, False, True, None)
     with create_app().app_context():
         response = agent_api._consume_schedule_confirmation(
@@ -54,7 +54,7 @@ def test_payload_mismatch_is_rejected():
 def test_used_confirmation_is_rejected():
     cur = MagicMock()
     payload = {"x": 1}
-    payload_hash = agent_api._confirmation_payload_hash("a", payload)
+    payload_hash = agent_confirmations._confirmation_payload_hash("a", payload)
     cur.fetchone.return_value = (
         "a", payload_hash, True, True, datetime.now(timezone.utc)
     )
@@ -84,11 +84,11 @@ def test_schedule_write_without_confirmation_never_updates(client):
 
 
 def test_confirmation_hash_is_bound_to_exact_time():
-    a = agent_api._confirmation_payload_hash(
+    a = agent_confirmations._confirmation_payload_hash(
         "update_rpl_match_schedule",
         {"league": "rpl", "match_id": 428, "date": "2026-08-22", "time": "20:15"},
     )
-    b = agent_api._confirmation_payload_hash(
+    b = agent_confirmations._confirmation_payload_hash(
         "update_rpl_match_schedule",
         {"league": "rpl", "match_id": 428, "date": "2026-08-22", "time": "21:45"},
     )
