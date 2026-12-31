@@ -5,6 +5,15 @@ set -Eeuo pipefail
 # */5 * * * * /opt/football-totalizator/scripts/run_auto_results.sh
 
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# Winter break. Only scheduled checks and their watchdog are paused.
+if [[ $# -eq 0 || "${1:-}" == "--monitor" ]]; then
+  today="$(TZ=Europe/Moscow date +%Y%m%d)"
+  if [[ "$today" < 20270226 ]]; then
+    if [[ "${1:-}" == "--monitor" ]]; then echo "AUTO_RESULTS_PAUSED"; fi
+    exit 0
+  fi
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${TOTISH_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 STATE_DIR="${TOTISH_AUTO_RESULTS_STATE_DIR:-$HOME/.local/state/totish}"
@@ -75,7 +84,20 @@ set -e
 printf '%s FINISH auto-result runtime exit_code=%s\n' "$(date -Is)" "$STATUS" >>"$LOG_FILE"
 
 python3 "$PROJECT_ROOT/scripts/host_telegram_notifier.py" >>"$LOG_FILE" 2>&1 || true
-if [[ "$STATUS" -ne 0 && "${1:-}" != "--monitor" ]]; then
-  python3 "$PROJECT_ROOT/scripts/host_telegram_notifier.py" --message "🚨 ТОТИШ: ошибка автоматической проверки результатов. Код выхода: ${STATUS}. Проверьте лог и состояние БД; сохранение могло завершиться до ошибки." >/dev/null 2>&1 || true
+# Serialize incident transitions under the worker lock. Retry failed sends.
+if [[ $# -eq 0 ]]; then
+  incident="${LOCK_FILE}.incident"
+  notify() {
+    python3 "$PROJECT_ROOT/scripts/host_telegram_notifier.py" --message "$1" >>"$LOG_FILE" 2>&1
+  }
+  if [[ "$STATUS" -ne 0 && ! -f "$incident" ]]; then
+    if notify "🚨 ТОТИШ: ошибка автоматической проверки результатов. Код выхода: ${STATUS}. Проверьте лог и состояние БД; сохранение могло завершиться до ошибки."; then
+      touch "$incident"
+    fi
+  elif [[ "$STATUS" -eq 0 && -f "$incident" ]]; then
+    if notify "✅ ТОТИШ: очередной запуск автоматической проверки результатов завершился успешно."; then
+      rm -f "$incident"
+    fi
+  fi
 fi
 exit "$STATUS"
