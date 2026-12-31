@@ -585,7 +585,8 @@ def check_auto_results():
         details = failure_details(stderr=type(exc).__name__, kind="unknown failure")
     else:
         if result.returncode == 0:
-            recover("auto_results")
+            if getattr(result, "stdout", "") != "AUTO_RESULTS_PAUSED\n":
+                recover("auto_results")
             return True
         details = failure_details(result.returncode, result.stdout, result.stderr)
     print(f"auto_results:monitor_failed\n{details}")

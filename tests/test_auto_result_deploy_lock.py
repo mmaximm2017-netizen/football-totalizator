@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def wrapper(tmp_path):
     bindir=tmp_path/'bin'
     bindir.mkdir()
+    date = bindir / "date"
+    date.write_text('#!/bin/bash\nif [[ "$1" == +%Y%m%d ]]; then echo "${DAY:-20270226}"; else exec /bin/date "$@"; fi\n')
+    date.chmod(0o755)
     docker=bindir/'docker'
     docker.write_text('''#!/usr/bin/env python3
 import os,sys,time
@@ -23,6 +26,7 @@ with open(os.environ['CALLS'],'a') as f:f.write(s+'\\n')
 if s.startswith('compose run'):
     Path(os.environ['READY']).touch()
     while os.getenv('HOLD') and not Path(os.environ['DONE']).exists():time.sleep(.02)
+    sys.exit(int(os.getenv('WORKER_EXIT', '0')))
 elif s.startswith('image inspect') and 'Config.Env' in s:print('TOTISH_RELEASE='+'a'*40)
 elif s.startswith('image inspect'):print('sha256:imageid')
 elif 'Config.Image' in s:print('ghcr.io/mmaximm2017-netizen/football-totalizator@sha256:'+'b'*64)
@@ -121,3 +125,34 @@ def test_monitor_wrapper_preserves_child_exit_and_streams_for_monitor(wrapper):
     assert 'monitor stdout marker' in result.stdout
     assert 'OperationalError: safe marker' in result.stderr
     assert 'exit_code=17' in (root/'log').read_text()
+
+
+def test_winter_break_and_incident_transitions(wrapper):
+    script, env, root = wrapper
+    notifier = root / "scripts/host_telegram_notifier.py"
+    notifier.write_text(
+        "import os, sys\n"
+        "if '--message' in sys.argv:\n"
+        "    if os.getenv('FAIL_SEND'): sys.exit(1)\n"
+        "    with open('alerts', 'a') as f: print(sys.argv[-1], file=f)\n"
+    )
+
+    def run(*args, **settings):
+        return subprocess.run(
+            ["bash", str(script), *args], env={**env, **settings},
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+
+    assert run(DAY="20270225").returncode == 0
+    assert run("--monitor", DAY="20270225").stdout.strip() == "AUTO_RESULTS_PAUSED"
+    assert not (root / "calls").exists()
+    assert run(WORKER_EXIT="1", FAIL_SEND="1").returncode == 1
+    assert run(WORKER_EXIT="1").returncode == 1
+    assert run("--monitor").returncode == 0
+    assert run(WORKER_EXIT="1").returncode == 1
+    assert run(FAIL_SEND="1").returncode == 0
+    assert run().returncode == 0
+    assert run().returncode == 0
+    assert run(WORKER_EXIT="2").returncode == 2
+    alerts = (root / "alerts").read_text().splitlines()
+    assert [line[0] for line in alerts] == ["🚨", "✅", "🚨"]

@@ -88,3 +88,12 @@ def test_different_failure_subtypes_share_one_recovery_family(monkeypatch, tmp_p
     assert len(messages) == 3
     assert "recovered_from=health:public:bad_status" in messages[-1]
     assert monitor.recover("health_public") is False
+
+
+def test_paused_auto_results_do_not_report_recovery(monkeypatch):
+    recovered = []
+    result = SimpleNamespace(returncode=0, stdout="AUTO_RESULTS_PAUSED\n")
+    monkeypatch.setattr(monitor, "run", lambda *args, **kwargs: result)
+    monkeypatch.setattr(monitor, "recover", recovered.append)
+    assert monitor.check_auto_results()
+    assert not recovered
