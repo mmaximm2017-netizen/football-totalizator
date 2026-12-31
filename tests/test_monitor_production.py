@@ -127,3 +127,50 @@ def test_public_health_unavailable_alerts_once_until_recovery(monkeypatch, tmp_p
     assert not monitor.check_public_health()
     assert send.call_count == 3
     assert "health:public:unavailable" in send.call_args.args[0]
+
+
+def test_quota_incident_across_hourly_runs(monkeypatch, tmp_path):
+    from urllib.error import HTTPError
+
+    send, clock = configure_alert_state(monkeypatch, tmp_path)
+    error = HTTPError("http://localhost/health/db", 500, "Internal Server Error", {}, None)
+    fetch = Mock(side_effect=error)
+    monkeypatch.setattr(monitor, "fetch_json", fetch)
+    monkeypatch.setattr(monitor.time, "sleep", Mock())
+    result = Mock(returncode=1, stdout="", stderr=(
+        "psycopg2.OperationalError: Your account or project has exceeded the quota."
+    ))
+    monkeypatch.setattr(monitor, "run", Mock(return_value=result))
+    for _ in range(3):
+        assert not monitor.check_db_health()
+        assert not monitor.check_auto_results()
+        clock[0] += 3600
+    send.assert_called_once()
+    result.stderr = "unrelated shell error"
+    assert not monitor.check_auto_results()
+    assert "auto_results:monitor_failed" in send.call_args.args[0]
+    fetch.side_effect = None
+    fetch.return_value = dict(db="ok", active_tournament="ok", ranking="ok")
+    assert monitor.check_db_health()
+    assert monitor.check_db_health()
+    assert send.call_count == 3
+    assert "база данных снова доступна" in send.call_args.args[0]
+    fetch.side_effect = error
+    assert not monitor.check_db_health()
+    assert send.call_count == 4
+
+
+def test_existing_db_alert_survives_upgrade(monkeypatch, tmp_path):
+    from urllib.error import HTTPError
+
+    send, _ = configure_alert_state(monkeypatch, tmp_path)
+    monitor.mark_failure("health:db:connection")
+    error = HTTPError("http://localhost/health/db", 500, "Internal Server Error", {}, None)
+    fetch = Mock(side_effect=error)
+    monkeypatch.setattr(monitor, "fetch_json", fetch)
+    monkeypatch.setattr(monitor.time, "sleep", Mock())
+    assert not monitor.check_db_health()
+    send.assert_not_called()
+    fetch.side_effect = TimeoutError()
+    assert not monitor.check_db_health()
+    send.assert_called_once()
