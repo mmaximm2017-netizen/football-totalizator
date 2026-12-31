@@ -143,8 +143,8 @@ def recover(family):
 
 
 def alert(key, details):
-    if key == "health:public:unavailable":
-        incident = load_recovery_state().get("health_public")
+    if key in {"health:public:unavailable", "health:db:http500", "health:db:quota"}:
+        incident = load_recovery_state().get(failure_family(key))
         if isinstance(incident, dict) and incident.get("key") == key:
             print(f"DEDUPED: {key}")
             return False
@@ -323,8 +323,20 @@ def check_db_health():
                 time.sleep(2)
 
     if health is None:
+        key = "health:db:connection"
+        if getattr(last_exc, "code", None) == 500:
+            key = "health:db:http500"
+            state = load_recovery_state()
+            incident = state.get("health_db")
+            if isinstance(incident, dict):
+                # Older monitors recorded HTTP 500 under the generic connection key.
+                if incident.get("key") == "health:db:connection":
+                    incident["key"] = key
+                    save_recovery_state(state)
+                elif incident.get("key") == "health:db:quota":
+                    key = "health:db:quota"
         alert(
-            "health:db:connection",
+            key,
             "Что именно произошло:\n"
             "Проверка базы данных не ответила два раза подряд.\n"
             "Возможные функции ТОТИШа, зависящие от БД, сейчас могут не работать.\n\n"
@@ -574,6 +586,7 @@ def failure_details(code=None, stdout='', stderr='', *, kind=None):
 
 
 def check_auto_results():
+    quota_error = False
     # Independent of the five-minute result cron: can detect its disappearance.
     try:
         result = run(["/bin/bash", "scripts/run_auto_results.sh", "--monitor"], timeout=45)
@@ -588,8 +601,19 @@ def check_auto_results():
             if getattr(result, "stdout", "") != "AUTO_RESULTS_PAUSED\n":
                 recover("auto_results")
             return True
+        quota_error = "your account or project has exceeded the quota" in str(result.stderr).lower()
         details = failure_details(result.returncode, result.stdout, result.stderr)
     print(f"auto_results:monitor_failed\n{details}")
+    if quota_error:
+        # Keep a single incident in the DB family. Only /health/db can close it.
+        incident = load_recovery_state().get("health_db")
+        if isinstance(incident, dict) and incident.get("key") in {
+            "health:db:http500", "health:db:connection", "health:db:quota",
+        }:
+            print("DEDUPED: Neon quota during database outage")
+        else:
+            alert("health:db:quota", "Neon отклонил подключение. Квота исчерпана.")
+        return False
     alert("auto_results:monitor_failed", details)
     return False
 
