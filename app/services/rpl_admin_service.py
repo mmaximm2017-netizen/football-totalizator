@@ -3,7 +3,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.services.admin_match_counts import get_admin_match_counts
-from app.utils import format_admin_match_date, parse_datetime
 
 
 MSK = ZoneInfo("Europe/Moscow")
@@ -156,67 +155,6 @@ def get_rpl_tournament(cur):
         "name": row[1],
         "is_active": row[2],
         "start_date": row[3],
-    }
-
-
-def prepare_rpl_admin_data(cur):
-    tournament = get_rpl_tournament(cur)
-    matches = []
-
-    if tournament:
-        cur.execute(
-            """
-            SELECT id,
-                   home_team,
-                   away_team,
-                   kickoff_time,
-                   deadline,
-                   status,
-                   home_score,
-                   away_score,
-                   playoff_stage_manual,
-                   match_category,
-                   league,
-                   round_number
-            FROM matches
-            WHERE tournament_id = %s
-              AND league = 'rpl'
-            ORDER BY kickoff_time NULLS LAST, id
-            """,
-            (tournament["id"],),
-        )
-        for row in cur.fetchall():
-            kickoff = parse_datetime(row[3])
-            deadline = parse_datetime(row[4])
-            matches.append({
-                "id": row[0],
-                "home_team": row[1],
-                "away_team": row[2],
-                "kickoff_time": kickoff,
-                "deadline": deadline,
-                "status": row[5],
-                "home_score": row[6],
-                "away_score": row[7],
-                "stage": row[8] or "",
-                "match_category": infer_rpl_match_category(row[1], row[2], row[8], row[9]),
-                "match_category_label": RPL_MATCH_CATEGORY_LABELS.get(infer_rpl_match_category(row[1], row[2], row[8], row[9]), "Чемпионат России"),
-                "league": row[10],
-                "round_number": row[11],
-                "is_hidden": row[5] == "CANCELLED",
-                "match_date_msk": kickoff.astimezone(MSK).strftime("%Y-%m-%d") if kickoff else "",
-                "date_label": format_admin_match_date(kickoff) if kickoff else "Дата не указана",
-                "match_time_msk": kickoff.astimezone(MSK).strftime("%H:%M") if kickoff else "",
-                "deadline_date_msk": deadline.astimezone(MSK).strftime("%Y-%m-%d") if deadline else "",
-                "deadline_time_msk": deadline.astimezone(MSK).strftime("%H:%M") if deadline else "",
-            })
-
-    return {
-        "rpl_tournament": tournament,
-        "rpl_matches": matches,
-        "rpl_match_groups": build_rpl_match_groups(matches),
-        "rpl_matches_count": len(matches),
-        "rpl_statuses": ("SCHEDULED", "TIMED", "LIVE", "FINISHED"),
-        "rpl_match_categories": RPL_MATCH_CATEGORIES,
     }
 
 

@@ -323,8 +323,6 @@ def parse_rfs_detail(html, *, score=None, source="rfs", regulation_only=False):
     if score is None: raise SourceError("rfs_finished_score_missing")
     return Observation(source,STATUS_FINISHED,match_date=md,home_score=score[0],away_score=score[1])
 
-def parse_rfs_finished_detail(html, *, score, source="rfs"): return parse_rfs_detail(html,score=score,source=source)
-
 def find_rfs_candidate(candidates, *, home, away, match_date=None):
     for x in candidates:
         if match_date is not None and x.get("date") != match_date: continue

@@ -1,3 +1,4 @@
+from scripts.build_home_css import OUTPUT, build_home_css
 from pathlib import Path
 
 
@@ -46,3 +47,7 @@ def test_world_cup_bets_link_has_single_active_rule():
     css = (ROOT / "static" / "css" / "home.css").read_text(encoding="utf-8")
 
     assert css.count("body.tournament-wc2026 .match-card-v2 .bets-link-v2:active {") == 1
+
+
+def test_deployed_stylesheet_matches_source_layers():
+    assert OUTPUT.read_bytes() == build_home_css(), "Run python scripts/build_home_css.py"

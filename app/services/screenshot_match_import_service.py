@@ -26,15 +26,6 @@ IGNORED_TEXT = {
 }
 
 
-def _catalog_alias_tokens():
-    return {
-        token
-        for aliases in team_aliases.values()
-        for alias in aliases
-        for token in normalize_team_text(alias).split()
-    }
-
-
 team_aliases = {}
 alias_tokens = set()
 team_matcher = lambda value: (None, "needs_review")

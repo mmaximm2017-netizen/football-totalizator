@@ -43,6 +43,10 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await page.waitForURL(url=>url.pathname==='/');
       await page.goto(`http://localhost:8766/?tid=${fixture.tid}`);
       await ready();
+      assert.ok(await page.evaluate(() => Array.from(document.styleSheets).some(
+        sheet => sheet.href && new URL(sheet.href).pathname === "/static/css/home.css" && sheet.cssRules.length > 0
+      )), "Missing home stylesheet");
+      await page.locator("#skeleton-loader.hidden").waitFor({state:"attached"});
       await accessibility('matches');
       const nav = page.getByRole('navigation', {name:'Основная навигация'});
       await nav.screenshot({path:`test-results/site-journey/glass-nav-${width}.png`});

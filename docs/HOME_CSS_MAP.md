@@ -1,5 +1,7 @@
 # Home CSS map
 
+Edit numbered layers in `assets/home/` and run `python scripts/build_home_css.py`. Commit the rebuilt file with the layers. CI checks the bytes and the browser checks stylesheet loading.
+
 `static/css/home.css` remains a single production stylesheet on purpose.
 
 The production nginx serves `/opt/football-totalizator/static` directly, so structural CSS changes must preserve both cascade order and static delivery. The stylesheet is therefore documented in-place before any future cleanup.

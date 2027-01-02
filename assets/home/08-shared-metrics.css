@@ -1,0 +1,291 @@
+    /* =====================================================
+       FINAL OVERRIDES — SHARED RPL / RUSSIAN CUP METRICS
+       Late cascade layer. Order here is intentional.
+       ===================================================== */
+
+    /* Shared RPL card metrics for the Russian Cup card. */
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 {
+        padding: 9px 11px 7px;
+        margin-bottom: 8px;
+    }
+
+    body.tournament-rpl .match-card-v2 .match-topline,
+    body.tournament-rcup .match-card--russian-cup .rcup-match-info {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 5px;
+        padding: 0 1px 5px;
+    }
+
+    body.tournament-rcup .rcup-match-start,
+    body.tournament-rcup .rcup-match-deadline {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        row-gap: 3px;
+    }
+
+    body.tournament-rcup .rcup-match-deadline {
+        align-items: flex-end;
+    }
+
+    body.tournament-rcup .rcup-match-info-label {
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.05;
+    }
+
+    body.tournament-rcup .rcup-match-info-value {
+        font-size: 12px;
+        line-height: 1.18;
+    }
+
+    body.tournament-rcup .rcup-card-logo {
+        width: 42px;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        justify-self: center;
+    }
+
+    body.tournament-rcup .rcup-card-logo img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    body.tournament-rcup .rcup-match-deadline .deadline-timer {
+        display: none !important;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .teams-center {
+        grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr);
+        margin: 2px 0 1px;
+        padding: 1px 0 0;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .team-v2 {
+        display: grid !important;
+        grid-template-rows: auto minmax(34px, auto);
+        align-content: start;
+        align-items: start !important;
+        justify-content: unset !important;
+        width: auto;
+        max-width: none;
+        height: auto;
+        gap: 4px;
+        padding: 2px 3px 3px;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .teams-center > .team-v2:first-child {
+        justify-self: start !important;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .teams-center > .team-v2:last-child {
+        justify-self: end !important;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .team-logo-v2,
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .team-logo-v2 img,
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2:not(.finished) .team-logo-v2 .flag-icon {
+        width: 120px !important;
+        height: 120px !important;
+        min-width: 0;
+        min-height: 0;
+        max-width: none;
+        max-height: none;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .center-score {
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .score-input-row {
+        display: flex;
+        gap: 7px;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .score-stepper {
+        width: 44px;
+        min-width: 44px;
+        max-width: none;
+        height: auto;
+        min-height: 0;
+        grid-template-rows: 30px 39px 30px;
+        border-radius: 14px;
+        padding: 0;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .score-stepper .stepper-btn {
+        width: 100% !important;
+        height: 30px !important;
+        min-height: 30px;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .score-stepper .score-input-v2,
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .score-input-v2 {
+        width: 44px !important;
+        min-width: 44px;
+        max-width: 44px;
+        height: 39px !important;
+        min-height: 0;
+        margin: 0 !important;
+        margin-inline: 0;
+        padding: 0 !important;
+        box-sizing: border-box;
+        transform: none;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .save-btn-v2 {
+        width: 40%;
+        min-width: 124px;
+        max-width: 164px;
+        height: 30px;
+        margin-top: 0;
+    }
+
+    :is(body.tournament-rpl, body.tournament-rcup) .match-card-v2 .match-bottomline {
+        margin-top: 2px;
+        row-gap: 2px;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .team-name-v2 {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        -webkit-line-clamp: unset;
+        line-clamp: unset;
+        -webkit-box-orient: initial;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        overflow-wrap: normal !important;
+        word-break: normal !important;
+        min-height: 38px;
+        line-height: 1.05;
+        text-align: center;
+    }
+
+    /* Keep score alignment independent from the team-name row. */
+    body.tournament-rcup .match-card--russian-cup .teams-center {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr);
+        align-items: start;
+        column-gap: 8px;
+        width: 100%;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .team-v2 {
+        display: grid !important;
+        grid-template-rows: 120px 44px;
+        align-items: center !important;
+        justify-items: center;
+        min-width: 0;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        gap: 0;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .team-logo-v2 {
+        width: 120px !important;
+        height: 120px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .team-logo-v2 img {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: contain;
+        object-position: center;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .team-name-v2 {
+        width: 100%;
+        height: 44px;
+        min-height: 44px;
+        max-height: 44px;
+        margin: 0 !important;
+        padding: 0 6px;
+        box-sizing: border-box;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        white-space: normal !important;
+        text-overflow: clip !important;
+        overflow: visible !important;
+        line-height: 1.05;
+    }
+
+    body.tournament-rcup .match-card--russian-cup .center-score {
+        height: 120px;
+        min-height: 120px;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        align-self: start;
+        margin: 0;
+        padding: 0;
+    }
+
+    @media (max-width: 640px) {
+        .bets-sheet {
+            box-sizing: border-box;
+            bottom: var(
+                --bets-sheet-bottom-clearance,
+                calc(12px + 64px + max(2px, env(safe-area-inset-bottom)) + 8px)
+            );
+            max-height: min(
+                72vh,
+                calc(100vh - var(--bets-sheet-bottom-clearance, 86px) - 16px)
+            );
+            max-height: min(
+                72dvh,
+                calc(100dvh - var(--bets-sheet-bottom-clearance, 86px) - 16px)
+            );
+            padding-bottom: calc(16px + env(safe-area-inset-bottom));
+        }
+
+        body.tournament-wc2026 .bets-sheet {
+            max-height: min(76vh, calc(100vh - 84px - max(2px, env(safe-area-inset-bottom))));
+            max-height: min(76dvh, calc(100dvh - 84px - max(2px, env(safe-area-inset-bottom))));
+            padding-bottom: calc(18px + env(safe-area-inset-bottom));
+        }
+
+        .bets-sheet-content {
+            min-height: 0;
+            padding-bottom: calc(18px + env(safe-area-inset-bottom));
+            scroll-padding-bottom: calc(18px + env(safe-area-inset-bottom));
+        }
+
+        .bets-compact-list {
+            padding-bottom: 10px;
+        }
+    }
+
+    body.tournament-rcup .match-card--russian-cup .score-input-row {
+        margin: 0;
+        align-items: center;
+        justify-content: center;
+    }
